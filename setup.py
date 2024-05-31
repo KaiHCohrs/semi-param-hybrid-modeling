@@ -1,7 +1,7 @@
 from setuptools import find_packages, setup
 
 setup(
-    name="your_module_name",
+    name="hybridmodeling",
     version="0.0.1",
     packages=find_packages(exclude=[]),
     author="Kai-Hendrik Cohrs",

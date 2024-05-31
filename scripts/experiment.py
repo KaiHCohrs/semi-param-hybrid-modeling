@@ -1,5 +1,5 @@
 from argparse import ArgumentParser
-from your_module_name.utility.experiments import create_experiment_folder, greeting
+from hybridmodeling.utility.experiments import create_experiment_folder, greeting
 
 
 def main(parser: ArgumentParser = None, **kwargs):

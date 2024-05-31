@@ -1,4 +1,4 @@
-name: your_module_name
+name: hybridmodeling
 channels:
   - defaults
   - conda-forge
