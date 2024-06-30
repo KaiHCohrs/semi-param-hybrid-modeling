@@ -1,0 +1,136 @@
+import argparse
+from pathlib import Path
+import pandas as pd
+import numpy as np
+from hybridmodeling.models.models import EnsembleHybridJNN
+from scipy.stats import norm
+import json
+import yaml
+
+
+def main(noise, sample_size, equation_name, equation_number, equation_version, config):
+    file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+    data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
+    base_path =  Path(__file__).parent.parent
+    # Load the data
+    data = pd.read_csv(data_path)
+    
+    equation_configs = json.load(open(base_path / f"data/{equation_name}_hybrid.json"))
+    configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
+    model_config = configs['model_config']
+    trainer_config  = configs['trainer_config']
+    
+    # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
+    equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
+        
+    # Initialize the hybrid model
+    hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
+    
+    # Get the training data
+    X_train = data[data['scenario']=='train'][['x0', 'x1']].values
+    Y_train = data[data['scenario']=='train'][['y_obs']].values
+    
+    # Get the test data
+    X_test = data[data['scenario']=='test'][['x0', 'x1']].values
+    Y_test = data[data['scenario']=='test'][['y']].values
+    
+    # Get the OOD test data
+    X_test_x0OOD = data[data['scenario']=='test_x0'][['x0', 'x1']].values
+    Y_test_x0OOD = data[data['scenario']=='test_x0'][['y']].values
+    
+    X_test_x1OOD = data[data['scenario']=='test_x1'][['x0', 'x1']].values
+    Y_test_x1OOD = data[data['scenario']=='test_x1'][['y']].values
+    
+    X_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['x0', 'x1']].values
+    Y_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['y']].values
+    
+    # Fit the model on the training data
+    hybrid_nn.fit(X_train, Y_train)
+    
+    score_train = hybrid_nn.v_score(X_train, Y_train)
+    print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
+    print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
+    
+    X_train = data[data['scenario']=='train'][['x0', 'x1']].values
+    Y_train = data[data['scenario']=='train'][['y']].values
+    
+    # Score the model on the test data
+    score_train = hybrid_nn.v_score(X_train, Y_train)
+    score_test = hybrid_nn.v_score(X_test, Y_test)
+    score_test_x0OOD = hybrid_nn.v_score(X_test_x0OOD, Y_test_x0OOD)
+    score_test_x1OOD = hybrid_nn.v_score(X_test_x1OOD, Y_test_x1OOD)
+    score_test_x0x1OOD = hybrid_nn.v_score(X_test_x0x1OOD, Y_test_x0x1OOD)
+    
+    # Print the score
+    print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
+    print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
+    print(f"Test RMSE (OOD): {score_test[0].mean()} +/- {score_test[0].std()} (min: {score_test[0].min()}, max: {score_test[0].max()})")
+    print(f"Test R2 (OOD): {score_test[1].mean()} +/- {score_test[1].std()} (min: {score_test[1].min()}, max: {score_test[1].max()})")
+    print(f"Test RMSE (OOD x0): {score_test_x0OOD[0].mean()} +/- {score_test_x0OOD[0].std()} (min: {score_test_x0OOD[0].min()}, max: {score_test_x0OOD[0].max()})")
+    print(f"Test R2 (OOD x0): {score_test_x0OOD[1].mean()} +/- {score_test_x0OOD[1].std()} (min: {score_test_x0OOD[1].min()}, max: {score_test_x0OOD[1].max()})")
+    print(f"Test RMSE (OOD x1): {score_test_x1OOD[0].mean()} +/- {score_test_x1OOD[0].std()} (min: {score_test_x1OOD[0].min()}, max: {score_test_x1OOD[0].max()})")
+    print(f"Test R2 (OOD x1): {score_test_x1OOD[1].mean()} +/- {score_test_x1OOD[1].std()} (min: {score_test_x1OOD[1].min()}, max: {score_test_x1OOD[1].max()})")
+    print(f"Test RMSE (OOD x0x1): {score_test_x0x1OOD[0].mean()} +/- {score_test_x0x1OOD[0].std()} (min: {score_test_x0x1OOD[0].min()}, max: {score_test_x0x1OOD[0].max()})")
+    print(f"Test R2 (OOD x0x1): {score_test_x0x1OOD[1].mean()} +/- {score_test_x0x1OOD[1].std()} (min: {score_test_x0x1OOD[1].min()}, max: {score_test_x0x1OOD[1].max()})")
+    
+    inferred_parameter = hybrid_nn.params_best
+    
+    # Store all performances with the inferred parameter values per index in a dataframe
+    df = pd.DataFrame(inferred_parameter, columns=equation_config['parameters'])
+    df['RMSE_train'] = score_train[0]
+    df['R2_train'] = score_train[1]
+    df['RMSE_test'] = score_test[0]
+    df['R2_test'] = score_test[1]
+    df['RMSE_test_x0OOD'] = score_test_x0OOD[0]
+    df['R2_test_x0OOD'] = score_test_x0OOD[1]
+    df['RMSE_test_x1OOD'] = score_test_x1OOD[0]
+    df['R2_test_x1OOD'] = score_test_x1OOD[1]
+    df['RMSE_test_x0x1OOD'] = score_test_x0x1OOD[0]
+    df['R2_test_x0x1OOD'] = score_test_x0x1OOD[1]
+    df['noise_level'] = noise
+    df['sample_size'] = sample_size
+    df['i'] = np.arange(model_config['ensemble_size'])
+    
+    # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
+    results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_results.csv"
+    df.to_csv(results_path, mode='a',  header=not results_path.exists(), index=False)
+    
+    # Get parameter values from equation config
+    parameter_values = np.array([equation_config['parameter_values'][parameter] for parameter in equation_config['parameters']])
+    
+    bias = np.mean(inferred_parameter, axis=0) - parameter_values
+    spread = np.std(inferred_parameter, axis=0)
+    mae = np.mean(np.abs(inferred_parameter - parameter_values), axis=0)
+    mse = np.mean((inferred_parameter - parameter_values) ** 2, axis=0)
+    mad = np.median(np.abs(inferred_parameter - np.median(inferred_parameter, axis=0)), axis=0)
+    cv = spread / np.mean(inferred_parameter, axis=0)
+    n = inferred_parameter.shape[0]
+    mean_inferred = np.mean(inferred_parameter, axis=0)
+    ci_half_width = norm.ppf(0.975) * (spread / np.sqrt(n))
+    ci_lower = mean_inferred - ci_half_width
+    ci_upper = mean_inferred + ci_half_width
+    
+    print("Parameters:", equation_config['parameters'])
+    print("True values:", parameter_values)
+    print("Mean:", mean_inferred)
+    print("Bias:", bias)
+    print("Spread (Standard Deviation):", spread)
+    print("Mean Absolute Error (MAE):", mae)
+    print("Mean Squared Error (MSE):", mse)
+    print("Median Absolute Deviation (MAD):", mad)
+    print("Coefficient of Variation (CV):", cv)
+    print("95% Confidence Interval (CI):")
+    print(" Lower bound:", ci_lower)
+    print(" Upper bound:", ci_upper)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run hybrid modeling experiment")
+    parser.add_argument("--noise", type=float, required=True, help="Noise level in the data")
+    parser.add_argument("--sample_size", type=int, required=True, help="Sample size for training")
+    parser.add_argument("--equation_name", type=str, required=True, help="Name of the equation")
+    parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
+    parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
+    parser.add_argument("--config", type=str, required=True, help="Configuration file")
+
+    args = parser.parse_args()
+    main(args.noise, args.sample_size, args.equation_name, args.equation_number, args.equation_version, args.config)
