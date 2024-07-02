@@ -28,19 +28,6 @@ from hybridmodeling.datasets.loaders import CustomBootstrapLoader
 from tqdm import trange
 import optax
 
-nn_config = {
-    "lambda_L1": 0.0,
-    "lambda_L2": 0.0,
-    "p": 0.01,
-    "learning_rate": 0.01,
-    "init_value": 0.01,
-    "transition_steps": 500,
-    "decay_rate": 0.95,
-    "layers": [2, 64, 64, 1],
-    "ensemble_size": 10,
-    "rng_key": 0,
-}
-
 
 class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
     def __init__(self,  model_config, trainer_config, equation_config, seed=1):
@@ -65,10 +52,7 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         self.weight_decay = self.trainer_config['weight_decay']
         self.split = self.trainer_config['split']
         self.ensemble_size = self.model_config['ensemble_size']
-        if 'iterations' in self.trainer_config.keys():
-            self.iterations = self.trainer_config['iterations']
-        else:
-            self.iterations = 4000
+        self.iterations = self.trainer_config['iterations']
         
         self.hybrid_model, self.init, self.apply, self.apply_eval = create_hybrid_model(self.equation_config, self.model_config)
 

@@ -14,5 +14,5 @@ trainer_config :
     transition_steps_params : 500
     batch_size : 256
     split : 0.8
-    iterations : 1000
+    iterations : 10000
     weight_decay : 0

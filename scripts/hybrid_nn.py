@@ -8,7 +8,7 @@ import json
 import yaml
 
 
-def main(noise, sample_size, equation_name, equation_number, equation_version, config):
+def main(noise, sample_size, weight_decay, equation_name, equation_number, equation_version, config, model_type):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
@@ -19,10 +19,21 @@ def main(noise, sample_size, equation_name, equation_number, equation_version, c
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
     model_config = configs['model_config']
     trainer_config  = configs['trainer_config']
+    trainer_config['weight_decay'] = weight_decay
     
     # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
-        
+
+    if model_type == 'full_nn':
+        equation_config['type'] = "fa"
+        inputs = sum([1 for i in range(10) if f"x{i}" in equation_config['equation_gt']])
+        equation_config['fa_input'] = list(range(inputs))
+    elif model_type == 'full_physics':
+        equation_config['fp'] = equation_config['equation_gt']
+        equation_config['type'] = "fp"
+    elif model_type == 'partial_physics':
+        equation_config['type'] = "fp"
+
     # Initialize the hybrid model
     hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
     
@@ -89,6 +100,7 @@ def main(noise, sample_size, equation_name, equation_number, equation_version, c
     df['R2_test_x0x1OOD'] = score_test_x0x1OOD[1]
     df['noise_level'] = noise
     df['sample_size'] = sample_size
+    df['weight_decay'] = weight_decay
     df['i'] = np.arange(model_config['ensemble_size'])
     
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
@@ -127,10 +139,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run hybrid modeling experiment")
     parser.add_argument("--noise", type=float, required=True, help="Noise level in the data")
     parser.add_argument("--sample_size", type=int, required=True, help="Sample size for training")
+    parser.add_argument("--weight_decay", type=float, required=True, help="Weight decay for the model")
     parser.add_argument("--equation_name", type=str, required=True, help="Name of the equation")
     parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
     parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
     parser.add_argument("--config", type=str, required=True, help="Configuration file")
+    parser.add_argument("--model_type", type=str, default='hybrid', help="Special types of training: full_nn, full_physics, partial_physics, hybrid")
+    
 
     args = parser.parse_args()
-    main(args.noise, args.sample_size, args.equation_name, args.equation_number, args.equation_version, args.config)
+    main(args.noise, args.sample_size, args.weight_decay, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type)
