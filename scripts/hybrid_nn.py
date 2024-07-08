@@ -8,10 +8,14 @@ import json
 import yaml
 
 
-def main(noise, sample_size, weight_decay, equation_name, equation_number, equation_version, config, model_type):
+def main(noise, sample_size, weight_decay, equation_name, equation_number, equation_version, config, model_type, index):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
+    
+    if index is None:
+        index = pd.Timestamp.now().strftime("%Y%m%d%H%M%S")
+    
     # Load the data
     data = pd.read_csv(data_path)
     
@@ -28,12 +32,20 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
         equation_config['type'] = "fa"
         inputs = sum([1 for i in range(10) if f"x{i}" in equation_config['equation_gt']])
         equation_config['fa_input'] = list(range(inputs))
-    elif model_type == 'full_physics':
+    elif model_type == 'full_physics_wp':
         equation_config['fp'] = equation_config['equation_gt']
+        for p, v in equation_config['parameter_values'].items(): 
+            if p not in equation_config['parameters']:
+                equation_config['fp'] = equation_config['fp'].replace(p, str(v))
+                equation_config['type'] = "fp"
+    elif model_type == 'full_physics_wop':
+        equation_config['fp'] = equation_config['equation_gt']
+        equation_config['parameters'] = equation_config['parameter_values'].keys()
         equation_config['type'] = "fp"
     elif model_type == 'partial_physics':
-        equation_config['type'] = "fp"
-
+        equation_config['type'] = "fp + b0"
+        equation_config['parameters'].append('b0')
+        
     # Initialize the hybrid model
     hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
     
@@ -58,12 +70,22 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     # Fit the model on the training data
     hybrid_nn.fit(X_train, Y_train)
     
+    if model_type in ['full_physics_wp', 'full_physics_wop', 'partial_physics']:
+        Y_train = Y_train.flatten()
+        Y_test = Y_test.flatten()
+        Y_test_x0OOD = Y_test_x0OOD.flatten()
+        Y_test_x1OOD = Y_test_x1OOD.flatten()
+        Y_test_x0x1OOD = Y_test_x0x1OOD.flatten()
+    
     score_train = hybrid_nn.v_score(X_train, Y_train)
     print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
     print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
     
     X_train = data[data['scenario']=='train'][['x0', 'x1']].values
     Y_train = data[data['scenario']=='train'][['y']].values
+    
+    if model_type in ['full_physics_wp', 'full_physics_wop', 'partial_physics']:
+        Y_train = Y_train.flatten()
     
     # Score the model on the test data
     score_train = hybrid_nn.v_score(X_train, Y_train)
@@ -104,7 +126,7 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     df['i'] = np.arange(model_config['ensemble_size'])
     
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
-    results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_results.csv"
+    results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_NN_results_{index}.csv"
     df.to_csv(results_path, mode='a',  header=not results_path.exists(), index=False)
     
     # Get parameter values from equation config
@@ -139,13 +161,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run hybrid modeling experiment")
     parser.add_argument("--noise", type=float, required=True, help="Noise level in the data")
     parser.add_argument("--sample_size", type=int, required=True, help="Sample size for training")
-    parser.add_argument("--weight_decay", type=float, required=True, help="Weight decay for the model")
+    parser.add_argument("--weight_decay", type=float, default=0.0, help="Weight decay for the model")
     parser.add_argument("--equation_name", type=str, required=True, help="Name of the equation")
     parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
     parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
     parser.add_argument("--config", type=str, required=True, help="Configuration file")
-    parser.add_argument("--model_type", type=str, default='hybrid', help="Special types of training: full_nn, full_physics, partial_physics, hybrid")
-    
+    parser.add_argument("--model_type", type=str, default='hybrid', help="Special types of training: full_nn, full_physics_wp, full_physics_wop, partial_physics, hybrid")
+    parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
 
     args = parser.parse_args()
-    main(args.noise, args.sample_size, args.weight_decay, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type)
+    main(args.noise, args.sample_size, args.weight_decay, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
