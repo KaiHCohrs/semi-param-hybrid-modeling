@@ -9,4 +9,4 @@ equation_version="a"
 config="base_model.yaml"
 
 # Run the Python script with the specified arguments
-python scripts/hybrid_nn.py --noise "$noise" --sample_size "$sample_size" --equation_name "$equation_name" --equation_number "$equation_number" --equation_version "$equation_version" --config "$config" --model_type "full_physics_wop"
+python scripts/hybrid_nn.py --noise "$noise" --sample_size "$sample_size" --equation_name "$equation_name" --equation_number "$equation_number" --equation_version "$equation_version" --config "$config" --model_type "$type" --index "beta"

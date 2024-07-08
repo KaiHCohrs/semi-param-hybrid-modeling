@@ -7,6 +7,13 @@ from scipy.stats import norm
 import json
 import yaml
 
+def convert_wd(value):
+    if value == "None":
+        value = None
+    else:
+        value = float(value)
+    return value
+
 
 def main(noise, sample_size, weight_decay, equation_name, equation_number, equation_version, config, model_type, index):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
@@ -23,8 +30,9 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
     model_config = configs['model_config']
     trainer_config  = configs['trainer_config']
-    trainer_config['weight_decay'] = weight_decay
-    
+    if weight_decay is not None:
+        trainer_config['weight_decay'] = weight_decay
+        
     # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
 
@@ -122,11 +130,17 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     df['R2_test_x0x1OOD'] = score_test_x0x1OOD[1]
     df['noise_level'] = noise
     df['sample_size'] = sample_size
-    df['weight_decay'] = weight_decay
+    if weight_decay is not None:
+        df['weight_decay'] = weight_decay
+    else:
+        df['type'] = model_type
     df['i'] = np.arange(model_config['ensemble_size'])
     
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
-    results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_NN_results_{index}.csv"
+    if weight_decay is not None:
+        results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_NN_results_{index}.csv"
+    else:
+        results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_ablation_results_{index}.csv"
     df.to_csv(results_path, mode='a',  header=not results_path.exists(), index=False)
     
     # Get parameter values from equation config
@@ -161,7 +175,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run hybrid modeling experiment")
     parser.add_argument("--noise", type=float, required=True, help="Noise level in the data")
     parser.add_argument("--sample_size", type=int, required=True, help="Sample size for training")
-    parser.add_argument("--weight_decay", type=float, default=0.0, help="Weight decay for the model")
+    parser.add_argument("--weight_decay", type=str, default=0.0, help="Weight decay for the model")
     parser.add_argument("--equation_name", type=str, required=True, help="Name of the equation")
     parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
     parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
@@ -170,4 +184,8 @@ if __name__ == "__main__":
     parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
 
     args = parser.parse_args()
+    args.weight_decay = convert_wd(args.weight_decay)
+    
     main(args.noise, args.sample_size, args.weight_decay, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
+    
+    
