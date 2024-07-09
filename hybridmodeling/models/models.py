@@ -18,7 +18,7 @@ from jax.example_libraries.optimizers import optimizer, make_schedule, l2_norm
 from jax.lax import cond
 import jax_metrics as jm
 
-from .building_blocks import MLP, MLPDropout, create_hybrid_model#, RespirationModel
+from .building_blocks import MLP, MLPDropout, create_network #, RespirationModel
 
 from sklearn.metrics import r2_score, mean_squared_error
 from sklearn.base import BaseEstimator, RegressorMixin
@@ -53,8 +53,8 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         self.split = self.trainer_config['split']
         self.ensemble_size = self.model_config['ensemble_size']
         self.iterations = self.trainer_config['iterations']
-        
-        self.hybrid_model, self.init, self.apply, self.apply_eval = create_hybrid_model(self.equation_config, self.model_config)
+                
+        self.init, self.apply, self.apply_eval = create_network(self.model_config)
 
         # Logger
         self.itercount = itertools.count()
