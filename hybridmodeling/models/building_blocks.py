@@ -3,23 +3,14 @@ from jax import numpy as jnp
 import jax
 
 
-def create_hybrid_model(equation_config, model_config):
-    equation = equation_config['type']
-    parameters = equation_config['parameters']
+def create_network(model_config):
 
     layers = model_config['layers']
     final_nonlin = model_config['final_nonlin']
 
     net_init, net_apply, net_apply_eval = MLPDropout(layers, final_nonlin)    
     
-    # Create the hybrid model function
-    def hybrid_model(x0, x1, params, net_params, net_state, rng):
-        locals().update({param: params[i] for i, param in enumerate(parameters)})
-        g_val, net_state = net_apply(net_params, net_state, rng, x0, x1)
-        equation_with_g = equation.replace("g(x0, x1)", "g_val")
-        return eval(equation_with_g)
-    
-    return hybrid_model, net_init, net_apply, net_apply_eval
+    return net_init, net_apply, net_apply_eval
 
 
 def MLP(layers):
