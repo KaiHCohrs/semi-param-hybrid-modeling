@@ -35,11 +35,11 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
         
     # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
-
     if model_type == 'full_nn':
         equation_config['type'] = "fa"
         inputs = sum([1 for i in range(10) if f"x{i}" in equation_config['equation_gt']])
         equation_config['fa_input'] = list(range(inputs))
+        equation_config['parameters'] = []
     elif model_type == 'full_physics_wp':
         equation_config['fp'] = equation_config['equation_gt']
         for p, v in equation_config['parameter_values'].items(): 
@@ -47,13 +47,13 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
                 equation_config['fp'] = equation_config['fp'].replace(p, str(v))
                 equation_config['type'] = "fp"
     elif model_type == 'full_physics_wop':
-        equation_config['fp'] = equation_config['equation_gt']
         equation_config['parameters'] = equation_config['parameter_values'].keys()
+        equation_config['fp'] = equation_config['equation_gt']
         equation_config['type'] = "fp"
     elif model_type == 'partial_physics':
         equation_config['type'] = "fp + b0"
         equation_config['parameters'].append('b0')
-        
+                
     # Initialize the hybrid model
     hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
     
@@ -117,7 +117,12 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     inferred_parameter = hybrid_nn.params_best
     
     # Store all performances with the inferred parameter values per index in a dataframe
-    df = pd.DataFrame(inferred_parameter, columns=equation_config['parameters'])
+    df = pd.DataFrame(inferred_parameter, columns=equation_config['parameter_values'].keys())
+
+    for p, v in equation_config['parameter_values'].items():
+        if p not in equation_config['parameters']:
+            df[p] = None
+                
     df['RMSE_train'] = score_train[0]
     df['R2_train'] = score_train[1]
     df['RMSE_test'] = score_test[0]

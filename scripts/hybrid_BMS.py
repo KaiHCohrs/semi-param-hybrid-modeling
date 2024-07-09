@@ -227,6 +227,7 @@ def main(noise, sample_size, equation_name, equation_number, equation_version, c
     df['sample_size'] = sample_size
     df["DL"] = dls
     df["Model"] = models
+    df['model_type'] = model_type
     df['i'] = np.arange(MCMC_config['samples']+1)
     
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv

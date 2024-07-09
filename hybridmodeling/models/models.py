@@ -35,7 +35,7 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         self.model_config = model_config
         self.trainer_config = trainer_config
         self.equation_config = equation_config
-        self.parameters = equation_config['parameters']
+        self.parameters = equation_config['parameter_values'].keys()
         self.fp = equation_config['fp']
         for i in range(10):
             self.fp = self.fp.replace(f"x{i}", f"x[{i}]")
@@ -150,7 +150,7 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         
         # Initialize
         self.net = vmap(self.init)(keys_1)
-        self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.equation_config['parameters'])), minval=-10, maxval=10)
+        self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)
         
         
         schedule_net = optax.exponential_decay(init_value=self.trainer_config['init_lr_net'], transition_steps=self.trainer_config['transition_steps_net'], decay_rate=self.trainer_config['decay_rate_net'])
