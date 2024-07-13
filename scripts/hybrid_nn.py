@@ -7,6 +7,7 @@ from scipy.stats import norm
 import json
 import yaml
 import jax.numpy as jnp
+import time
 
 def convert_wd(value):
     if value == "None":
@@ -26,6 +27,31 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     
     # Load the data
     data = pd.read_csv(data_path)
+    
+    # Open results and check if already exist
+    if weight_decay is not None:
+        results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_NN_results_{index}.csv"
+    else:
+        results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_ablation_results_{index}.csv"
+        
+    # Load the csv from results_path if existent
+    if results_path.exists():
+        df = pd.read_csv(results_path)
+        if weight_decay is None:
+            if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['type'] == model_type)].shape[0] > 0:
+                print(f"Results already exist for noise level {noise}, sample size {sample_size} and model_type {model_type}")
+                return
+        else:
+            if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['weight_decay'] == weight_decay)].shape[0] > 0:
+                print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
+                return
+    
+        if df['noise_level'].nunique() == 1 and df['sample_size'].nunique() == 1:
+            print(f"Results already exist for noise level {noise} and sample size {sample_size}")
+            return
+        else:
+            print(f"Results already exist for noise level {noise} and sample size {sample_size}")
+    
     
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
@@ -153,11 +179,10 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         df['type'] = model_type
     df['i'] = np.arange(model_config['ensemble_size'])
     
+    # wait a random amount of time to avoid conflicts
+    time.sleep(np.random.randint(1, 60))
+    
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
-    if weight_decay is not None:
-        results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_NN_results_{index}.csv"
-    else:
-        results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_ablation_results_{index}.csv"
     df.to_csv(results_path, mode='a',  header=not results_path.exists(), index=False)
     
     # Get parameter values from equation config

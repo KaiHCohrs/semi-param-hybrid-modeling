@@ -11,9 +11,6 @@
 NOISE_LEVELS=(0.0001 0.001 0.01 0.1)
 SAMPLE_SIZES=(32 128 512 2024)
 types=("full_nn" "partial_physics" "full_physics_wp")
-equation_name="jin"
-equation_number=1
-equation_version=f
 config=base_model.yaml
 
 # Calculate array index
