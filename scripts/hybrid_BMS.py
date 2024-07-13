@@ -25,7 +25,7 @@ from ipywidgets import IntProgress
 from IPython.display import display
 from copy import deepcopy
 
-def main(noise, sample_size, equation_name, equation_number, equation_version, config, model_type, index):
+def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
@@ -36,7 +36,7 @@ def main(noise, sample_size, equation_name, equation_number, equation_version, c
     # Load the data
     data = pd.read_csv(data_path)
     
-    equation_configs = json.load(open(base_path / f"data/{equation_name}_hybrid.json"))
+    equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
 
     MCMC_config = configs['MCMC_config']
@@ -73,10 +73,15 @@ def main(noise, sample_size, equation_name, equation_number, equation_version, c
     
     for i in range(13):
         fixed_term = fixed_term.replace(f'a{i}', f'_a{i}_')
-    if '+' in equation_config['type']:
+    if equation_config['type'] in ['fa + fp', 'fp + fa']:
         fixed_term_op = '+'
-    elif '*' in equation_config['type']:
+    elif equation_config['type'] in ['fa * fp', 'fp * fa']:
         fixed_term_op = '*'
+    elif equation_config['type'] in ['fp / fa']:
+        fixed_term_op = '/'
+    elif equation_config['type'] in ['fa / fp']:
+        fixed_term_op = '*'
+        equation_config['fp'] = f'1 / ({equation_config["fp"]})'
     fa_input = [f'x{i}' for i in equation_config['fa_input']]
     # compute the difference between list X_var and [f'x{i}' for i in equation_config['fa_input']]
     extra_variables = [var for var in X_var if var not in fa_input]
@@ -266,6 +271,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run hybrid modeling experiment")
     parser.add_argument("--noise", type=float, required=True, help="Noise level in the data")
     parser.add_argument("--sample_size", type=int, required=True, help="Sample size for training")
+    parser.add_argument("--file_name", type=str, required=True, help="Name of the file with equations")
     parser.add_argument("--equation_name", type=str, required=True, help="Name of the equation")
     parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
     parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
@@ -275,4 +281,4 @@ if __name__ == "__main__":
     
 
     args = parser.parse_args()
-    main(args.noise, args.sample_size, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
+    main(args.noise, args.sample_size, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
