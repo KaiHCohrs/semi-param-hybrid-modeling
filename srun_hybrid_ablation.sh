@@ -2,7 +2,7 @@
 #SBATCH --job-name=hybrid_nn_jobs
 #SBATCH --output=outputs/hybrid_nn_jobs_%A_%a.out
 #SBATCH --error=outputs/hybrid_nn_jobs_%A_%a.err
-#SBATCH --array=0-63   # Adjust according to the number of combinations (4 noise levels * 4 sample sizes)
+#SBATCH --array=0-47   # Adjust according to the number of combinations (4 noise levels * 4 sample sizes)
 
 # Load necessary modules if needed
 # module load python
@@ -10,7 +10,7 @@
 # Define your noise levels and sample sizes
 NOISE_LEVELS=(0.0001 0.001 0.01 0.1)
 SAMPLE_SIZES=(32 128 512 2024)
-types=("full_nn" "partial_physics" "full_physics_wop" "full_physics_wp")
+types=("full_nn" "partial_physics" "full_physics_wp")
 equation_name="jin"
 equation_number=1
 equation_version=f
@@ -38,7 +38,7 @@ source ~/mambaforge/etc/profile.d/conda.sh
 conda activate fluxpart-nn
 
 # Define your Python script command
-PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay None --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $type_VALUE --config $config --index beta"
+PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay None --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $type_VALUE --config $config --index beta"
 
 # Print out the current job details
 echo "Running job with Noise: $NOISE, Sample Size: $SAMPLE_SIZE, Model type: $type_VALUE"

@@ -13,8 +13,9 @@ SAMPLE_SIZES=(32 128 512 2024)
 REG=(0 0.01 0.1 1 10)
 equation_name="jin"
 equation_number=1
-equation_version=a
+equation_version=1
 config=base_model.yaml
+file_name="problems_hybrid_noneq_add.json"
 
 # Calculate array index
 INDEX=$SLURM_ARRAY_TASK_ID
@@ -38,7 +39,7 @@ source ~/mambaforge/etc/profile.d/conda.sh
 conda activate fluxpart-nn
 
 # Define your Python script command
-PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type "hybrid" --config $config --index beta"
+PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type "hybrid" --config $config --index noneq_beta"
 
 # Print out the current job details
 echo "Running job with Noise: $NOISE, Sample Size: $SAMPLE_SIZE, weight decay $REG_VALUE"
