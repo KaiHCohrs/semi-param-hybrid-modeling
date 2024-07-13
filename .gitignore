@@ -129,9 +129,9 @@ dmypy.json
 .pyre/
 
 # Data folder content but not the folder itself
-data/*
-!data/.gitkeep
-!data/description.txt
+#data/*
+#data/.gitkeep
+#data/description.txt
 
 results/*
 !results/.gitkeep
