@@ -4,11 +4,13 @@ import os
 import itertools
 from functools import partial
 from pathlib import Path
+import pdb
 
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
 import random as orandom
+import copy
 
 import jax
 from jax import grad, vmap, random, jit
@@ -16,6 +18,7 @@ from jax import numpy as jnp
 from jax.example_libraries import optimizers
 from jax.example_libraries.optimizers import optimizer, make_schedule, l2_norm
 from jax.lax import cond
+from jax.numpy import sin, cos, exp
 import jax_metrics as jm
 
 from .building_blocks import MLP, MLPDropout, create_network #, RespirationModel
@@ -23,11 +26,16 @@ from .building_blocks import MLP, MLPDropout, create_network #, RespirationModel
 from sklearn.metrics import r2_score, mean_squared_error
 from sklearn.base import BaseEstimator, RegressorMixin
 from hybridmodeling.datasets.loaders import CustomBootstrapLoader
-
+from flax.training import train_state
 
 from tqdm import trange
 import optax
 
+from flax.training import train_state
+from typing import Any
+
+class TrainState(train_state.TrainState):
+    batch_stats: Any
 
 class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
     def __init__(self,  model_config, trainer_config, equation_config, seed=1):
@@ -37,9 +45,17 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         self.equation_config = equation_config
         self.parameters = equation_config['parameter_values'].keys()
         self.fp = equation_config['fp']
+        self.normalize = False
+        
         for i in range(10):
             self.fp = self.fp.replace(f"x{i}", f"x[{i}]")
-            
+        
+        if equation_config['type'] == 'fp / fa':
+            self.model_config['final_nonlin'] = True
+
+        if equation_config['type'] == 'fa':
+            self.normalize = True
+
         self.model_config['layers'][0] = len(self.equation_config['fa_input'])
         self.equation = equation_config['type']
         
@@ -53,8 +69,9 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         self.split = self.trainer_config['split']
         self.ensemble_size = self.model_config['ensemble_size']
         self.iterations = self.trainer_config['iterations']
-                
-        self.init, self.apply, self.apply_eval = create_network(self.model_config)
+        
+        
+        self.hybrid_model, self.init, self.apply, self.apply_eval = create_network(self.equation_config, self.model_config)
 
         # Logger
         self.itercount = itertools.count()
@@ -179,7 +196,7 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         
         rng_key, rng_key_loader = random.split(self.rng_key_fit, 2)
         
-        dataset = CustomBootstrapLoader(X, y, self.trainer_config['batch_size'], self.ensemble_size, split=self.split, rng_key=rng_key_loader)
+        dataset = CustomBootstrapLoader(X, y, self.trainer_config['batch_size'], self.ensemble_size, split=self.split, rng_key=rng_key_loader, normalize=self.normalize)
         self.net_best = self.net
         self.params_best = self.params
         
@@ -244,6 +261,535 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         
         net_forward_batched = vmap(self.net_forward_test, (None, None, 0))
         samples, samples_params = vmap(net_forward_batched, (0, 0, 0))(self.net_best, self.params_best, inputs)
+        samples = denormalize(samples, self.mu_y, self.sigma_y)
+        
+        
+        return samples, samples_params
+    
+    #@partial(jit, static_argnums=(0,), device=jax.devices("cpu")[0])
+    def predict(self, x):
+        # accepts and returns un-normalized data
+        samples, samples_params = self.posterior(x)
+        return samples.mean(0).reshape(-1), samples.std(0) 
+    
+    def score(self, x, y):
+        y_pred,  *_  = self.predict(x)
+        return mean_squared_error(y, y_pred, squared=False), r2_score(y, y_pred)
+
+    def v_mean_squared_error(self, y_true, y_pred):
+        y_true = jnp.broadcast_to(y_true, y_pred.shape)        
+        squared_diff = (y_pred - y_true) ** 2
+        mse = jnp.mean(squared_diff, axis=1)
+        rmse = jnp.sqrt(mse)
+        return rmse
+
+    def v_r2_score(self, y_true, y_pred):
+        y_true = jnp.broadcast_to(y_true, y_pred.shape)
+        y_mean = jnp.mean(y_true, axis=1)
+        total_ss = jnp.sum((y_true - y_mean[:, None]) ** 2, axis=1)
+        residual_ss = jnp.sum((y_pred - y_true) ** 2, axis=1)
+        r2_score = 1 - (residual_ss / total_ss)        
+        return r2_score
+
+    def v_score(self, x, y):
+        y_pred,  *_  = self.posterior(x)
+        return self.v_mean_squared_error(y, y_pred), self.v_r2_score(y, y_pred)
+
+
+class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
+    def __init__(self,  model_config, trainer_config, equation_config, seed=1):
+
+        self.model_config = model_config
+        self.trainer_config = trainer_config
+        self.equation_config = equation_config
+        self.parameters = equation_config['parameter_values'].keys()
+        self.fp = equation_config['fp']
+        for i in range(10):
+            self.fp = self.fp.replace(f"x{i}", f"x[{i}]")
+            
+        if equation_config['type'] == 'fp / fa' or equation_config['type'] == 'a0 / (fp + fa)':
+            self.model_config['final_nonlin'] = True
+            
+        self.model_config['layers'][0] = len(self.equation_config['fa_input'])
+        self.equation = equation_config['type'] #'fa' #
+        
+        self.fa_input = jnp.array(equation_config['fa_input'])
+        self.seed = seed
+
+        self.layers = self.model_config['layers']
+        self.final_nonlin = self.model_config['final_nonlin']
+        self.p = self.model_config['dropout_p']
+        self.weight_decay = self.trainer_config['weight_decay']
+        self.split = self.trainer_config['split']
+        self.ensemble_size = self.model_config['ensemble_size']
+        self.iterations = self.trainer_config['iterations']
+                
+        self.init_net, self.apply_net = create_network(self.model_config)
+
+        # Logger
+        self.itercount = itertools.count()
+        self.loss_log = []
+        
+        self.train_log = []
+        self.val_log = []
+        self.test_log = []
+        self.train_GT_log = []
+        self.val_GT_log = []
+        self.test_GT_log = []
+
+        
+        self.loss_test_log = [jnp.array(self.ensemble_size*[jnp.inf])]
+        self.params_log = []
+
+    def apply_hybrid(self, fa_output, params, inputs):
+        x = inputs
+        fa = fa_output
+        locals().update({param: params[i] for i, param in enumerate(self.parameters)})
+        fp = eval(self.fp)
+        return eval(self.equation)
+        
+    def net_forward(self, net_params, params, state, inputs):    
+        fa_outputs, updated_states = self.state.apply_fn({'params': net_params, 'batch_stats': state.batch_stats},x=inputs[:,self.fa_input], train=True, mutable=['batch_stats'])
+        outputs = vmap(self.apply_hybrid, in_axes=(0, None, 0))(fa_outputs, params, inputs)
+        return outputs, updated_states
+        
+    def net_forward_test(self, net_params, params, state, inputs):
+        fa_outputs = self.state.apply_fn({'params': net_params, 'batch_stats': state.batch_stats},
+        x=inputs[:,self.fa_input], train=False)
+        outputs = vmap(self.apply_hybrid, in_axes=(0, None, 0))(fa_outputs, params, inputs)
+        return outputs
+
+    def loss(self, net_params, params, state, batch):
+        inputs, targets = batch
+        # Compute forward pass
+        outputs, updated_states = self.net_forward(net_params, params, state, inputs)
+        # Compute loss
+        loss = jnp.mean((targets - outputs)**2)
+        return loss, updated_states
+
+    def monitor_loss(self, net_params, params, state, batch):
+        loss_value, _ = self.loss(net_params, params, state, batch)
+        return loss_value
+        
+    def monitor_loss_test(self, net_params, params, state, batch):
+        inputs, targets = batch
+        outputs = self.net_forward_test(net_params, params, state, inputs)
+        loss = jnp.mean((targets - outputs)**2)
+        return loss
+    
+    # Define the update step
+    @partial(jit, static_argnums=(0,))
+    def step(self, i, state, params, opt_state_params, batch):
+        # Compute gradient
+        (l, updated_state), grads_net = jax.value_and_grad(self.loss, argnums=0, has_aux=True)(state.params, params, state, batch)
+        _ , grads_params = jax.value_and_grad(self.loss, argnums=1, has_aux=True)(state.params, params, state, batch)
+        
+        # Update the weights
+        state = state.apply_gradients(grads=grads_net)
+        state = state.replace(batch_stats=updated_state['batch_stats'])
+        updates_params, opt_state_params = self.optimizer_params.update(grads_params, opt_state_params, params)
+        params = optax.apply_updates(params, updates_params)
+                
+        return state, params, opt_state_params
+    
+    def update_weights(self, net, params, net_best, params_best):
+        return net, params
+        
+    def keep_weights(self, net, params, net_best, params_best):
+        return net_best, params_best
+    
+    def early_stopping(self, update, net, params, net_best, params_best):
+        return jax.lax.cond(update, self.update_weights, self.keep_weights, net, params, net_best, params_best)
+    
+    def batch_normalize(self, data_val, norm_const):
+        X, y = data_val
+
+        (mu_X, sigma_X), (mu_y, sigma_y) = norm_const
+        X = (X - mu_X)/sigma_X
+        y = (y - mu_y)/sigma_y
+        
+        return [X, y]
+        
+    # Optimize parameters in a loop
+    def fit(self, X, y):
+        rng_key=random.PRNGKey(self.seed)
+        nIter = self.iterations
+    
+        #self.init, self.apply, self.apply_eval = MLPDropout(self.layers, self.final_nonlin)
+        # Random keys
+        rng_key1, rng_key2, self.rng_key_fit = random.split(rng_key, 3)
+        k1, k2, = random.split(rng_key1, 2)
+        keys_1 = random.split(k1, self.ensemble_size)
+        
+        test_input = jnp.ones(X[:,self.fa_input].shape)
+        # Initialize
+        self.net = vmap(self.init_net, in_axes=(0, None, None))(keys_1,test_input,True)
+        
+        # Split variables into params and batch_stats
+        self.net_params = self.net['params']
+        self.net_batch_stats = self.net['batch_stats']
+        
+        schedule_net_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_net'], transition_steps=self.trainer_config['transition_steps_net'], decay_rate=self.trainer_config['decay_rate_net'])
+        self.optimizer_net_params = optax.chain(
+                            #optax.clip(1.0),
+                            optax.adamw(learning_rate=schedule_net_params,
+                                        weight_decay=self.trainer_config['weight_decay'],
+                                        ),
+                            )
+        self.state = vmap(lambda params, batch_stats: TrainState.create(apply_fn=self.apply_net, params=params, batch_stats=batch_stats, tx=self.optimizer_net_params))(self.net_params, self.net_batch_stats)        
+        
+        self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)        
+        schedule_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_params'], transition_steps=self.trainer_config['transition_steps_params'], decay_rate=self.trainer_config['decay_rate_params'])
+        self.optimizer_params = optax.chain(
+                            #optax.clip(1.0),
+                            optax.adamw(learning_rate=schedule_params,
+                                        weight_decay=0)
+                            )
+
+        self.opt_state_params = vmap(self.optimizer_params.init)(self.params)
+        # Potentially reformat y
+        if len(y.shape) == 1:
+            y = y[:,None]
+        X, y = jnp.array(X), jnp.array(y)
+        
+        rng_key, rng_key_loader = random.split(self.rng_key_fit, 2)
+        
+        dataset = CustomBootstrapLoader(X, y, self.trainer_config['batch_size'], self.ensemble_size, split=self.split, rng_key=rng_key_loader)
+        self.net_best = copy.deepcopy(self.net_params)
+        self.params_best = self.params
+        
+        data = iter(dataset)
+        self.norm_const = dataset.norm_const
+        (self.mu_X, self.sigma_X), (self.mu_y, self.sigma_y) = self.norm_const
+        
+        pbar = trange(nIter)
+        # Define vectorized SGD step across the entire ensemble
+        # jitted
+        v_step = jit(vmap(self.step, in_axes = (None, 0, 0, 0, 0)))
+        v_monitor_loss = jit(vmap(self.monitor_loss, in_axes = (0, 0, 0, 0)))
+        v_monitor_loss_test = jit(vmap(self.monitor_loss_test, in_axes = (0, 0, 0, 0)))
+        v_early_stopping = vmap(self.early_stopping, in_axes = (0, 0, 0, 0, 0))
+        v_batch_normalize = vmap(self.batch_normalize, in_axes = (0, 0))
+
+        data_train = v_batch_normalize(dataset.data_train, dataset.norm_const)
+        data_val = v_batch_normalize(dataset.data_val, dataset.norm_const)
+
+        # Main training loop
+        for it in pbar:
+            rng_key, *rng_keys = random.split(rng_key, self.ensemble_size+1)
+            batch = next(data)
+            self.state, self.params, self.opt_state_params = v_step(it,
+                                                                    self.state,
+                                                                    self.params,
+                                                                    self.opt_state_params, 
+                                                                    batch)
+
+            # Logger
+            if it % 100 == 0:
+                self.params_log.append(self.params)
+                loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
+                self.loss_log.append(loss_value)
+                
+                # Do we need to normalize?
+                loss_test_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                update = jnp.array(self.loss_test_log).min(axis=0) > loss_test_value
+                self.loss_test_log.append(loss_test_value)
+
+                loss_train_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_train)
+                self.train_log.append(loss_train_value)
+                loss_val_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                self.val_log.append(loss_val_value)
+
+                self.net_best, self.params_best = v_early_stopping(update, self.state.params, self.params, self.net_best, self.params_best)
+                self.state_best = self.state.replace(params=self.net_best)
+                best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
+                pbar.set_postfix({'Min/Max loss': f'{loss_value.min()}"/"{loss_value.max()}', 'Min/Max test loss': f'{loss_test_value.min()}"/"{loss_test_value.max()}', 'Min/Max best test loss': f'{best_test_loss.min()}"/"{best_test_loss.max()}'})
+    
+        # set to best params
+        self.state_best = self.state.replace(params=self.net_best)
+
+
+    # Evaluates predictions at test points  
+    #@partial(jit, static_argnums=(0,), device=jax.devices("cpu")[0])
+    def posterior(self, x):
+        normalize = vmap(lambda x, mu, std: (x-mu)/std, in_axes=(0,0,0))
+        denormalize = vmap(lambda x, mu, std: x*std + mu, in_axes=(0,0,0))
+
+        x = jnp.tile(x[jnp.newaxis,:,:], (self.ensemble_size, 1, 1))
+        inputs = normalize(x, self.mu_X, self.sigma_X)
+        
+        # net_forward_batched = vmap(self.net_forward_test, (None, None, None, 0))
+        samples = vmap(self.net_forward_test, (0, 0, 0, 0))(self.state_best.params, self.params_best, self.state_best, inputs)
+        samples = denormalize(samples, self.mu_y, self.sigma_y)
+        
+        return samples
+    
+    #@partial(jit, static_argnums=(0,), device=jax.devices("cpu")[0])
+    def predict(self, x):
+        # accepts and returns un-normalized data
+        samples, samples_params = self.posterior(x)
+        return samples.mean(0).reshape(-1), samples.std(0) 
+    
+    def score(self, x, y):
+        y_pred,  *_  = self.predict(x)
+        return mean_squared_error(y, y_pred, squared=False), r2_score(y, y_pred)
+
+    def v_mean_squared_error(self, y_true, y_pred):
+        y_true = jnp.broadcast_to(y_true, y_pred.shape)        
+        squared_diff = (y_pred - y_true) ** 2
+        mse = jnp.mean(squared_diff, axis=1)
+        rmse = jnp.sqrt(mse)
+        return rmse
+
+    def v_r2_score(self, y_true, y_pred):
+        y_true = jnp.broadcast_to(y_true, y_pred.shape)
+        y_mean = jnp.mean(y_true, axis=1)
+        total_ss = jnp.sum((y_true - y_mean[:, None]) ** 2, axis=1)
+        residual_ss = jnp.sum((y_pred - y_true) ** 2, axis=1)
+        r2_score = 1 - (residual_ss / total_ss)        
+        return r2_score
+
+    def v_score(self, x, y):
+        y_pred = self.posterior(x)
+        return self.v_mean_squared_error(y, y_pred), self.v_r2_score(y, y_pred)
+
+
+class EnsembleHybridJNNFLX2(BaseEstimator, RegressorMixin):
+    def __init__(self,  model_config, trainer_config, equation_config, seed=1):
+
+        self.model_config = model_config
+        self.trainer_config = trainer_config
+        self.equation_config = equation_config
+        self.parameters = equation_config['parameter_values'].keys()
+        self.fp = equation_config['fp']
+        for i in range(10):
+            self.fp = self.fp.replace(f"x{i}", f"x[{i}]")
+            
+        self.model_config['layers'][0] = len(self.equation_config['fa_input'])
+        self.equation = equation_config['type'] #'fa' #
+        
+        self.fa_input = jnp.array(equation_config['fa_input'])
+        self.seed = seed
+
+        self.layers = self.model_config['layers']
+        self.final_nonlin = self.model_config['final_nonlin']
+        self.p = self.model_config['dropout_p']
+        self.weight_decay = self.trainer_config['weight_decay']
+        self.split = self.trainer_config['split']
+        self.ensemble_size = self.model_config['ensemble_size']
+        self.iterations = self.trainer_config['iterations']
+                
+        self.init_net, self.apply_net = create_network(self.model_config)
+
+        # Logger
+        self.itercount = itertools.count()
+        self.loss_log = []
+        
+        self.train_log = []
+        self.val_log = []
+        self.test_log = []
+        self.train_GT_log = []
+        self.val_GT_log = []
+        self.test_GT_log = []
+
+        
+        self.loss_test_log = [jnp.array(self.ensemble_size*[jnp.inf])]
+        self.params_log = []
+
+    def apply_hybrid(self, fa_output, params, inputs):
+        x = inputs
+        fa = fa_output
+        locals().update({param: params[i] for i, param in enumerate(self.parameters)})
+        fp = eval(self.fp)
+        return eval(self.equation)
+        
+    def net_forward(self, net_params, params, state, inputs):    
+        fa_outputs, updated_states = self.state.apply_fn({'params': net_params, 'batch_stats': state.batch_stats},
+        x=inputs[:,self.fa_input], train=True, mutable=['batch_stats'])
+        outputs = vmap(self.apply_hybrid, in_axes=(0, None, 0))(fa_outputs, params, inputs)
+        #outputs = fa_outputs
+        return outputs, updated_states
+        
+    def net_forward_test(self, net_params, params, state, inputs):
+        fa_outputs = self.state.apply_fn({'params': net_params, 'batch_stats': state.batch_stats},
+        x=inputs[:,self.fa_input], train=False)
+        outputs = vmap(self.apply_hybrid, in_axes=(0, None, 0))(fa_outputs, params, inputs)
+        #outputs = fa_outputs
+        return outputs
+
+    def loss(self, net_params, params, state, batch):
+        inputs, targets = batch
+        # Compute forward pass
+        outputs, updated_states = self.net_forward(net_params, params, state, inputs)
+        # Compute loss
+        loss = jnp.mean((targets - outputs)**2)
+        return loss, updated_states
+
+    def loss_params(self, params, net_params, state_net, batch):
+        inputs, targets = batch
+        outputs = self.net_forward_test(net_params, params, state_net, inputs)
+        loss = jnp.mean((targets - outputs)**2)
+        return loss
+
+    def monitor_loss(self, net_params, params, state, batch):
+        loss_value, _ = self.loss(net_params, params, state, batch)
+        return loss_value
+        
+    def monitor_loss_test(self, net_params, params, state, batch):
+        inputs, targets = batch
+        outputs = self.net_forward_test(net_params, params, state, inputs)
+        loss = jnp.mean((targets - outputs)**2)
+        return loss
+    
+    # Define the update step
+    @partial(jit, static_argnums=(0,))
+    def step(self, i, state, params, opt_state_params, batch):
+        # Compute gradient
+        (l, updated_state), grads_net = jax.value_and_grad(self.loss, argnums=0, has_aux=True)(state.params, params, state, batch)
+        #(value, _) , grads_params = jax.value_and_grad(self.loss, argnums=0, has_aux=True)(state.params, params, state, batch)
+        value_and_grad = optax.value_and_grad_from_state(self.loss_params)
+        
+        (value, _) , grads_params = value_and_grad(params, state=opt_state_params, net_params=state.params, state_net=state, batch=batch)
+        
+        # Update the weights
+        state = state.apply_gradients(grads=grads_net)
+        state = state.replace(batch_stats=updated_state['batch_stats'])
+        updates_params, opt_state_params = self.optimizer_params.update(grads_params, opt_state_params, value=value, grad=grads_params, value_fn=self.loss_params, net_params=state.params, state_net=state, batch=batch)
+        params = optax.apply_updates(params, updates_params)
+                
+        return state, params, opt_state_params
+    
+    def update_weights(self, net, params, net_best, params_best):
+        return net, params
+        
+    def keep_weights(self, net, params, net_best, params_best):
+        return net_best, params_best
+    
+    def early_stopping(self, update, net, params, net_best, params_best):
+        return jax.lax.cond(update, self.update_weights, self.keep_weights, net, params, net_best, params_best)
+    
+    def batch_normalize(self, data_val, norm_const):
+        X, y = data_val
+
+        (mu_X, sigma_X), (mu_y, sigma_y) = norm_const
+        X = (X - mu_X)/sigma_X
+        y = (y - mu_y)/sigma_y
+        
+        return [X, y]
+        
+    # Optimize parameters in a loop
+    def fit(self, X, y):
+        rng_key=random.PRNGKey(self.seed)
+        nIter = self.iterations
+    
+        #self.init, self.apply, self.apply_eval = MLPDropout(self.layers, self.final_nonlin)
+        # Random keys
+        rng_key1, rng_key2, self.rng_key_fit = random.split(rng_key, 3)
+        k1, k2, = random.split(rng_key1, 2)
+        keys_1 = random.split(k1, self.ensemble_size)
+        
+        # input shape are all dimensions of X besides the batch dimension
+        input_shape = X.shape[1:]
+        # Initialize
+        self.net = vmap(self.init_net, in_axes=(0, None, None))(keys_1,input_shape,True)
+        
+        # Split variables into params and batch_stats
+        self.net_params = self.net['params']
+        self.net_batch_stats = self.net['batch_stats']
+        
+        schedule_net_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_net'], transition_steps=self.trainer_config['transition_steps_net'], decay_rate=self.trainer_config['decay_rate_net'])
+        self.optimizer_net_params = optax.chain(
+                            #optax.clip(1.0),
+                            optax.adamw(learning_rate=schedule_net_params,
+                                        weight_decay=self.trainer_config['weight_decay'],
+                                        ),
+                            )
+        self.state = vmap(lambda params, batch_stats: TrainState.create(apply_fn=self.apply_net, params=params, batch_stats=batch_stats, tx=self.optimizer_net_params))(self.net_params, self.net_batch_stats)        
+        
+        self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)        
+        schedule_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_params'], transition_steps=self.trainer_config['transition_steps_params'], decay_rate=self.trainer_config['decay_rate_params'])
+
+        self.optimizer_params = optax.chain(
+                            #optax.clip(1.0),
+                            optax.lbfgs(learning_rate=schedule_params)
+                            )
+
+
+
+        self.opt_state_params = vmap(self.optimizer_params.init)(self.params)
+        # Potentially reformat y
+        if len(y.shape) == 1:
+            y = y[:,None]
+        X, y = jnp.array(X), jnp.array(y)
+        
+        rng_key, rng_key_loader = random.split(self.rng_key_fit, 2)
+        
+        dataset = CustomBootstrapLoader(X, y, self.trainer_config['batch_size'], self.ensemble_size, split=self.split, rng_key=rng_key_loader)
+        self.net_best = copy.deepcopy(self.net_params)
+        self.params_best = self.params
+        
+        data = iter(dataset)
+        self.norm_const = dataset.norm_const
+        (self.mu_X, self.sigma_X), (self.mu_y, self.sigma_y) = self.norm_const
+        
+        pbar = trange(nIter)
+        # Define vectorized SGD step across the entire ensemble
+        # jitted
+        v_step = jit(vmap(self.step, in_axes = (None, 0, 0, 0, 0)))
+        v_monitor_loss = jit(vmap(self.monitor_loss, in_axes = (0, 0, 0, 0)))
+        v_monitor_loss_test = jit(vmap(self.monitor_loss_test, in_axes = (0, 0, 0, 0)))
+        v_early_stopping = vmap(self.early_stopping, in_axes = (0, 0, 0, 0, 0))
+        v_batch_normalize = vmap(self.batch_normalize, in_axes = (0, 0))
+
+        data_train = v_batch_normalize(dataset.data_train, dataset.norm_const)
+        data_val = v_batch_normalize(dataset.data_val, dataset.norm_const)
+
+        # Main training loop
+        for it in pbar:
+            rng_key, *rng_keys = random.split(rng_key, self.ensemble_size+1)
+            batch = next(data)
+            self.state, self.params, self.opt_state_params = v_step(it,
+                                                                    self.state,
+                                                                    self.params,
+                                                                    self.opt_state_params, 
+                                                                    batch)
+
+            # Logger
+            if it % 100 == 0:
+                self.params_log.append(self.params)
+                loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
+                self.loss_log.append(loss_value)
+                
+                # Do we need to normalize?
+                loss_test_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                update = jnp.array(self.loss_test_log).min(axis=0) > loss_test_value
+                self.loss_test_log.append(loss_test_value)
+
+                loss_train_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_train)
+                self.train_log.append(loss_train_value)
+                loss_val_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                self.val_log.append(loss_val_value)
+
+                self.net_best, self.params_best = v_early_stopping(update, self.state.params, self.params, self.net_best, self.params_best)
+                self.state_best = self.state.replace(params=self.net_best)
+                best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
+                pbar.set_postfix({'Max loss': loss_value.max(), 'Max test loss': loss_test_value.max(), 'Best test loss': best_test_loss.max()})
+                
+        # set to best params
+        self.state_best = self.state.replace(params=self.net_best)
+
+
+    # Evaluates predictions at test points  
+    #@partial(jit, static_argnums=(0,), device=jax.devices("cpu")[0])
+    def posterior(self, x):
+        normalize = vmap(lambda x, mu, std: (x-mu)/std, in_axes=(0,0,0))
+        denormalize = vmap(lambda x, mu, std: x*std + mu, in_axes=(0,0,0))
+
+        x = jnp.tile(x[jnp.newaxis,:,:], (self.ensemble_size, 1, 1))
+        inputs = normalize(x, self.mu_X, self.sigma_X)
+        
+        net_forward_batched = vmap(self.net_forward_test, (None, None, 0))
+        samples, samples_params = vmap(net_forward_batched, (0, 0, 0))(self.state_best, self.params_best, inputs)
         samples = denormalize(samples, self.mu_y, self.sigma_y)
         
         

@@ -2,10 +2,11 @@ import argparse
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from hybridmodeling.models.models import EnsembleHybridJNN
+from hybridmodeling.models.models import EnsembleHybridJNN, EnsembleHybridJNNFLX, EnsembleHybridJNNFLX2
 from scipy.stats import norm
 import json
 import yaml
+import jax.numpy as jnp
 
 def convert_wd(value):
     if value == "None":
@@ -15,7 +16,7 @@ def convert_wd(value):
     return value
 
 
-def main(noise, sample_size, weight_decay, equation_name, equation_number, equation_version, config, model_type, index):
+def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
@@ -26,7 +27,7 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     # Load the data
     data = pd.read_csv(data_path)
     
-    equation_configs = json.load(open(base_path / f"data/{equation_name}_hybrid.json"))
+    equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
     model_config = configs['model_config']
     trainer_config  = configs['trainer_config']
@@ -35,7 +36,14 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
         
     # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
+
+    # The parameters that are not in the equation_config['parameters'] are considered as fixed parameters
+    for p, v in equation_config['parameter_values'].items(): 
+        if p not in equation_config['parameters']:
+            equation_config['fp'] = equation_config['fp'].replace(p, str(v))
+    
     if model_type == 'full_nn':
+        trainer_config["init_lr_net"] = 10*trainer_config["init_lr_net"]
         equation_config['type'] = "fa"
         inputs = sum([1 for i in range(10) if f"x{i}" in equation_config['equation_gt']])
         equation_config['fa_input'] = list(range(inputs))
@@ -45,7 +53,7 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
         for p, v in equation_config['parameter_values'].items(): 
             if p not in equation_config['parameters']:
                 equation_config['fp'] = equation_config['fp'].replace(p, str(v))
-                equation_config['type'] = "fp"
+        equation_config['type'] = "fp"
     elif model_type == 'full_physics_wop':
         equation_config['parameters'] = equation_config['parameter_values'].keys()
         equation_config['fp'] = equation_config['equation_gt']
@@ -54,8 +62,12 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
         equation_config['type'] = "fp + b0"
         equation_config['parameters'].append('b0')
                 
+    for p, v in equation_config['parameter_values'].items():
+        if p not in equation_config['parameters']:
+            equation_config['type'] = equation_config['type'].replace(p, str(v))            
+    
     # Initialize the hybrid model
-    hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
+    hybrid_nn = EnsembleHybridJNNFLX(model_config, trainer_config, equation_config)
     
     # Get the training data
     X_train = data[data['scenario']=='train'][['x0', 'x1']].values
@@ -149,7 +161,7 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     df.to_csv(results_path, mode='a',  header=not results_path.exists(), index=False)
     
     # Get parameter values from equation config
-    parameter_values = np.array([equation_config['parameter_values'][parameter] for parameter in equation_config['parameters']])
+    parameter_values = np.array(list(equation_config['parameter_values'].values()))
     
     bias = np.mean(inferred_parameter, axis=0) - parameter_values
     spread = np.std(inferred_parameter, axis=0)
@@ -163,24 +175,31 @@ def main(noise, sample_size, weight_decay, equation_name, equation_number, equat
     ci_lower = mean_inferred - ci_half_width
     ci_upper = mean_inferred + ci_half_width
     
-    print("Parameters:", equation_config['parameters'])
-    print("True values:", parameter_values)
-    print("Mean:", mean_inferred)
-    print("Bias:", bias)
-    print("Spread (Standard Deviation):", spread)
-    print("Mean Absolute Error (MAE):", mae)
-    print("Mean Squared Error (MSE):", mse)
-    print("Median Absolute Deviation (MAD):", mad)
-    print("Coefficient of Variation (CV):", cv)
-    print("95% Confidence Interval (CI):")
-    print(" Lower bound:", ci_lower)
-    print(" Upper bound:", ci_upper)
+    # find index of equation_config['parameters'] in equation_config['parameter_values']
+
+    if equation_config['parameters'] == []:
+        print("No parameters to infer")
+    else:
+        indices = np.array([list(equation_config['parameter_values'].keys()).index(p) for p in equation_config['parameters']])
+        print("Parameters:", equation_config['parameters'])
+        print("True values:", parameter_values[indices])
+        print("Mean:", mean_inferred[indices])
+        print("Bias:", bias[indices])
+        print("Spread (Standard Deviation):", spread[indices])
+        print("Mean Absolute Error (MAE):", mae[indices])
+        print("Mean Squared Error (MSE):", mse[indices])
+        print("Median Absolute Deviation (MAD):", mad[indices])
+        print("Coefficient of Variation (CV):", cv[indices])
+        print("95% Confidence Interval (CI):")
+        print(" Lower bound:", ci_lower[indices])
+        print(" Upper bound:", ci_upper[indices])
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run hybrid modeling experiment")
     parser.add_argument("--noise", type=float, required=True, help="Noise level in the data")
     parser.add_argument("--sample_size", type=int, required=True, help="Sample size for training")
     parser.add_argument("--weight_decay", type=str, default=0.0, help="Weight decay for the model")
+    parser.add_argument("--file_name", type=str, required=True, help="Name of the file with equations")
     parser.add_argument("--equation_name", type=str, required=True, help="Name of the equation")
     parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
     parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
@@ -191,6 +210,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args.weight_decay = convert_wd(args.weight_decay)
     
-    main(args.noise, args.sample_size, args.weight_decay, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
+    main(args.noise, args.sample_size, args.weight_decay, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
     
     

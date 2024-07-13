@@ -75,13 +75,14 @@ class BootstrapLoader(data.Dataset):
     
 
 class CustomBootstrapLoader(data.Dataset):
-    def __init__(self, X, y, batch_size=128, ensemble_size=32, split=0.8, rng_key=random.PRNGKey(1234)):
+    def __init__(self, X, y, batch_size=128, ensemble_size=32, split=0.8, rng_key=random.PRNGKey(1234), normalize=False):
         #'Initialization'
         self.N = X.shape[0]
         self.batch_size = batch_size
         self.ensemble_size = ensemble_size
         self.split = split
         self.key = rng_key
+        self.normalize = normalize
 
         if self.N < self.batch_size:
             self.batch_size = self.N
@@ -102,8 +103,12 @@ class CustomBootstrapLoader(data.Dataset):
         self.norm_const_val = vmap(self.normalization_constants, in_axes=(0,0))(*self.data_val)
         
     def normalization_constants(self, X, y):
-        mu_X, sigma_X = 0, 1 #X.mean(0), X.std(0)
-        mu_y, sigma_y = 0, 1 #jnp.zeros(y.shape[1],), jnp.abs(y).max(0) *jnp.ones(y.shape[1],)
+        if self.normalize:
+            mu_X, sigma_X = X.mean(0), X.std(0)
+            mu_y, sigma_y = jnp.zeros(y.shape[1],), jnp.abs(y).max(0) *jnp.ones(y.shape[1],)
+        else:
+            mu_X, sigma_X = 0, 1
+            mu_y, sigma_y = 0, 1
 
         return (mu_X, sigma_X), (mu_y, sigma_y)
 
