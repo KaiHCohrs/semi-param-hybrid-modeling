@@ -13,7 +13,7 @@ SAMPLE_SIZES=(32 128 512 2024)
 REG=(0 0.01 0.1 1 10)
 equation_name="jin"
 equation_number=1
-equation_version=f
+equation_version=a
 config=base_model.yaml
 
 # Calculate array index
@@ -38,7 +38,7 @@ source ~/mambaforge/etc/profile.d/conda.sh
 conda activate fluxpart-nn
 
 # Define your Python script command
-PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config"
+PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type "hybrid" --config $config --index beta"
 
 # Print out the current job details
 echo "Running job with Noise: $NOISE, Sample Size: $SAMPLE_SIZE, weight decay $REG_VALUE"
