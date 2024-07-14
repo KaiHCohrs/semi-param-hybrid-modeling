@@ -46,13 +46,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
                 print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
                 return
     
-        if df['noise_level'].nunique() == 1 and df['sample_size'].nunique() == 1:
-            print(f"Results already exist for noise level {noise} and sample size {sample_size}")
-            return
-        else:
-            print(f"Results already exist for noise level {noise} and sample size {sample_size}")
-    
-    
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
     model_config = configs['model_config']
