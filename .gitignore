@@ -136,3 +136,5 @@ dmypy.json
 results/*
 !results/.gitkeep
 !results/description.txts
+outputs
+outputs2
