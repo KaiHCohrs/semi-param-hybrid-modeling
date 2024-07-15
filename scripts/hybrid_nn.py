@@ -128,21 +128,55 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     
     # Score the model on the test data
     score_train = hybrid_nn.v_score(X_train, Y_train)
+    train_range = Y_train.max() - Y_train.min()
+    train_mean = Y_train.mean()
+    NRMSE_train_range = score_train[0] / train_range
+    NRMSE_train_mean = score_train[0] / train_mean
+    
     score_test = hybrid_nn.v_score(X_test, Y_test)
+    test_range = Y_test.max() - Y_test.min()
+    test_mean = Y_test.mean()
+    NRMSE_test_range = score_test[0] / test_range
+    NRMSE_test_mean = score_test[0] / test_mean
+
     score_test_x0OOD = hybrid_nn.v_score(X_test_x0OOD, Y_test_x0OOD)
+    test_x0OOD_range = Y_test_x0OOD.max() - Y_test_x0OOD.min()
+    test_x0OOD_mean = Y_test_x0OOD.mean()
+    NRMSE_test_x0OOD_mean = score_test_x0OOD[0] / test_x0OOD_mean
+    NRMSE_test_x0OOD_range = score_test_x0OOD[0] / test_x0OOD_range
+    
     score_test_x1OOD = hybrid_nn.v_score(X_test_x1OOD, Y_test_x1OOD)
+    test_x1OOD_range = Y_test_x1OOD.max() - Y_test_x1OOD.min()
+    test_x1OOD_mean = Y_test_x1OOD.mean()
+    NRMSE_test_x1OOD_mean = score_test_x1OOD[0] / test_x1OOD_mean
+    NRMSE_test_x1OOD_range = score_test_x1OOD[0] / test_x1OOD_range
+    
     score_test_x0x1OOD = hybrid_nn.v_score(X_test_x0x1OOD, Y_test_x0x1OOD)
+    test_x0x1OOD_range = Y_test_x0x1OOD.max() - Y_test_x0x1OOD.min()
+    test_x0x1OOD_mean = Y_test_x0x1OOD.mean()
+    NRMSE_test_x0x1OOD_mean = score_test_x0x1OOD[0] / test_x0x1OOD_mean
+    NRMSE_test_x0x1OOD_range = score_test_x0x1OOD[0] / test_x0x1OOD_range    
     
     # Print the score
     print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
+    print(f"Train NRMSE (clean) range: {NRMSE_train_range.mean()} +/- {NRMSE_train_range.std()} (min: {NRMSE_train_range.min()}, max: {NRMSE_train_range.max()})")
+    print(f"Train NRMSE (clean) mean: {NRMSE_train_mean.mean()} +/- {NRMSE_train_mean.std()} (min: {NRMSE_train_mean.min()}, max: {NRMSE_train_mean.max()})") 
     print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
-    print(f"Test RMSE (OOD): {score_test[0].mean()} +/- {score_test[0].std()} (min: {score_test[0].min()}, max: {score_test[0].max()})")
-    print(f"Test R2 (OOD): {score_test[1].mean()} +/- {score_test[1].std()} (min: {score_test[1].min()}, max: {score_test[1].max()})")
+    print(f"Test RMSE (ID): {score_test[0].mean()} +/- {score_test[0].std()} (min: {score_test[0].min()}, max: {score_test[0].max()})")
+    print(f"Test NRMSE (ID) range: {NRMSE_test_range.mean()} +/- {NRMSE_test_range.std()} (min: {NRMSE_test_range.min()}, max: {NRMSE_test_range.max()})")
+    print(f"Test NRMSE (ID) mean: {NRMSE_test_mean.mean()} +/- {NRMSE_test_mean.std()} (min: {NRMSE_test_mean.min()}, max: {NRMSE_test_mean.max()})")
+    print(f"Test R2 (ID): {score_test[1].mean()} +/- {score_test[1].std()} (min: {score_test[1].min()}, max: {score_test[1].max()})")
     print(f"Test RMSE (OOD x0): {score_test_x0OOD[0].mean()} +/- {score_test_x0OOD[0].std()} (min: {score_test_x0OOD[0].min()}, max: {score_test_x0OOD[0].max()})")
+    print(f"Test NRMSE (OOD x0) range: {NRMSE_test_x0OOD_range.mean()} +/- {NRMSE_test_x0OOD_range.std()} (min: {NRMSE_test_x0OOD_range.min()}, max: {NRMSE_test_x0OOD_range.max()})")
+    print(f"Test NRMSE (OOD x0) mean: {NRMSE_test_x0OOD_mean.mean()} +/- {NRMSE_test_x0OOD_mean.std()} (min: {NRMSE_test_x0OOD_mean.min()}, max: {NRMSE_test_x0OOD_mean.max()})")
     print(f"Test R2 (OOD x0): {score_test_x0OOD[1].mean()} +/- {score_test_x0OOD[1].std()} (min: {score_test_x0OOD[1].min()}, max: {score_test_x0OOD[1].max()})")
     print(f"Test RMSE (OOD x1): {score_test_x1OOD[0].mean()} +/- {score_test_x1OOD[0].std()} (min: {score_test_x1OOD[0].min()}, max: {score_test_x1OOD[0].max()})")
+    print(f"Test NRMSE (OOD x1) range: {NRMSE_test_x1OOD_range.mean()} +/- {NRMSE_test_x1OOD_range.std()} (min: {NRMSE_test_x1OOD_range.min()}, max: {NRMSE_test_x1OOD_range.max()})")
+    print(f"Test NRMSE (OOD x1) mean: {NRMSE_test_x1OOD_mean.mean()} +/- {NRMSE_test_x1OOD_mean.std()} (min: {NRMSE_test_x1OOD_mean.min()}, max: {NRMSE_test_x1OOD_mean.max()})")
     print(f"Test R2 (OOD x1): {score_test_x1OOD[1].mean()} +/- {score_test_x1OOD[1].std()} (min: {score_test_x1OOD[1].min()}, max: {score_test_x1OOD[1].max()})")
     print(f"Test RMSE (OOD x0x1): {score_test_x0x1OOD[0].mean()} +/- {score_test_x0x1OOD[0].std()} (min: {score_test_x0x1OOD[0].min()}, max: {score_test_x0x1OOD[0].max()})")
+    print(f"Test NRMSE (OOD x0x1) range: {NRMSE_test_x0x1OOD_range.mean()} +/- {NRMSE_test_x0x1OOD_range.std()} (min: {NRMSE_test_x0x1OOD_range.min()}, max: {NRMSE_test_x0x1OOD_range.max()})")
+    print(f"Test NRMSE (OOD x0x1) mean: {NRMSE_test_x0x1OOD_mean.mean()} +/- {NRMSE_test_x0x1OOD_mean.std()} (min: {NRMSE_test_x0x1OOD_mean.min()}, max: {NRMSE_test_x0x1OOD_mean.max()})")
     print(f"Test R2 (OOD x0x1): {score_test_x0x1OOD[1].mean()} +/- {score_test_x0x1OOD[1].std()} (min: {score_test_x0x1OOD[1].min()}, max: {score_test_x0x1OOD[1].max()})")
     
     inferred_parameter = hybrid_nn.params_best
@@ -156,13 +190,23 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
                 
     df['RMSE_train'] = score_train[0]
     df['R2_train'] = score_train[1]
+    df['NRMSE_train_range'] = NRMSE_train_range
+    df['NRMSE_train_mean'] = NRMSE_train_mean
     df['RMSE_test'] = score_test[0]
+    df['NRMSE_test_range'] = NRMSE_test_range
+    df['NRMSE_test_mean'] = NRMSE_test_mean
     df['R2_test'] = score_test[1]
     df['RMSE_test_x0OOD'] = score_test_x0OOD[0]
+    df['NRMS_test_x0OOD_range'] = NRMSE_test_x0OOD_range
+    df['NRMS_test_x0OOD_mean'] = NRMSE_test_x0OOD_mean
     df['R2_test_x0OOD'] = score_test_x0OOD[1]
     df['RMSE_test_x1OOD'] = score_test_x1OOD[0]
+    df['NRMS_test_x1OOD_range'] = NRMSE_test_x1OOD_range
+    df['NRMS_test_x1OOD_mean'] = NRMSE_test_x1OOD_mean
     df['R2_test_x1OOD'] = score_test_x1OOD[1]
     df['RMSE_test_x0x1OOD'] = score_test_x0x1OOD[0]
+    df['NRMS_test_x0x1OOD_range'] = NRMSE_test_x0x1OOD_range
+    df['NRMS_test_x0x1OOD_mean'] = NRMSE_test_x0x1OOD_mean
     df['R2_test_x0x1OOD'] = score_test_x0x1OOD[1]
     df['noise_level'] = noise
     df['sample_size'] = sample_size
