@@ -25,6 +25,14 @@ from ipywidgets import IntProgress
 from IPython.display import display
 from copy import deepcopy
 
+def all_scores(model, X, Y):
+    score = model.v_score(X, Y)
+    range = Y.max() - Y.min()
+    mean = Y.mean()
+    NRMSEr = score[0] / range
+    NRMSEm = score[0] / mean
+    return score, NRMSEr, NRMSEm
+
 def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
@@ -89,7 +97,7 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     X_train = pd.DataFrame(X_train, columns=[f'x{i}' for i in range(X_train.shape[1])])
     Y_train = pd.Series(Y_train.flatten())
 
-    if model_type == 'hybrid':
+    if model_type == 'hybrid_BMS':
         pms = Parallel(
             Ts,
             variables=fa_input, # exclude eff from the list of features
@@ -135,7 +143,7 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
             if i % MCMC_config['lag'] == 0:
                 models.append(deepcopy(pms.t1))
                 dls.append(pms.t1.E)
-                if model_type == 'hybrid':
+                if model_type == 'hybrid_BMS':
                     parameters.append([pms.t1.__dict__['par_values']['d0'][f'_{parameter}_'] for parameter in equation_config['parameters']])
     
         # Check if this is the MDL expression so far
@@ -147,7 +155,7 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     # Store best model
     models.append(mdl_model)
     dls.append(mdl)
-    if model_type == 'hybrid':
+    if model_type == 'hybrid_BMS':
         parameters.append([mdl_model.__dict__['par_values']['d0'][f'_{parameter}_'] for parameter in equation_config['parameters']])
     
     # Define posterior predictive model
@@ -185,93 +193,81 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
 
     bms_models = EnsembleBMS(models)
     
+    # Get all data
     X_train = data[data['scenario']=='train'][X_var].values
+    X_test = data[data['scenario']=='test'][X_var].values
+    X_test_x0OOD = data[data['scenario']=='test_x0'][X_var].values
+    X_test_x1OOD = data[data['scenario']=='test_x1'][X_var].values
+    X_test_x0x1OOD = data[data['scenario']=='test_x0x1'][X_var].values
+    
+    Y_test = data[data['scenario']=='test'][['y_obs']].values
     Y_train = data[data['scenario']=='train'][['y_obs']].values
+    Y_test_x0OOD = data[data['scenario']=='test_x0'][['y_obs']].values
+    Y_test_x1OOD = data[data['scenario']=='test_x1'][['y_obs']].values
+    Y_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['y_obs']].values
     
-    score_train = bms_models.v_score(X_train, Y_train)
-    print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
-    print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
+    score_obs_train, NRMSEr_obs_train, NRMSEm_obs_train = all_scores(bms_models, X_train, Y_train)
+    score_obs_test, NRMSEr_obs_test, NRMSEm_obs_test = all_scores(bms_models, X_test, Y_test)
+    score_obs_test_x0OOD, NRMSEr_obs_test_x0OOD, NRMSEm_obs_test_x0OOD = all_scores(bms_models, X_test_x0OOD, Y_test_x0OOD)
+    score_obs_test_x1OOD, NRMSEr_obs_test_x1OOD, NRMSEm_obs_test_x1OOD = all_scores(bms_models, X_test_x1OOD, Y_test_x1OOD)
+    score_obs_test_x0x1OOD, NRMSEr_obs_test_x0x1OOD, NRMSEm_obs_test_x0x1OOD = all_scores(bms_models, X_test_x0x1OOD, Y_test_x0x1OOD)
     
-    X_train = data[data['scenario']=='train'][X_var].values
-    Y_train = data[data['scenario']=='train'][['y']].values
-    
-    # Score the model on the test data
-    score_train = bms_models.v_score(X_train, Y_train)
-    train_range = Y_train.max() - Y_train.min()
-    train_mean = Y_train.mean()
-    NRMSE_train_range = score_train[0] / train_range
-    NRMSE_train_mean = score_train[0] / train_mean
-    
-    score_test = bms_models.v_score(X_test, Y_test)
-    test_range = Y_test.max() - Y_test.min()
-    test_mean = Y_test.mean()
-    NRMSE_test_range = score_test[0] / test_range
-    NRMSE_test_mean = score_test[0] / test_mean
+    print(f"Train RMSE (obs): {score_obs_train[0].mean()} +/- {score_obs_train[0].std()} (min: {score_obs_train[0].min()}, max: {score_obs_train[0].max()})")
+    print(f"Train R2 (obs): {score_obs_train[1].mean()} +/- {score_obs_train[1].std()} (min: {score_obs_train[1].min()}, max: {score_obs_train[1].max()})")
 
-    score_test_x0OOD = bms_models.v_score(X_test_x0OOD, Y_test_x0OOD)
-    test_x0OOD_range = Y_test_x0OOD.max() - Y_test_x0OOD.min()
-    test_x0OOD_mean = Y_test_x0OOD.mean()
-    NRMSE_test_x0OOD_mean = score_test_x0OOD[0] / test_x0OOD_mean
-    NRMSE_test_x0OOD_range = score_test_x0OOD[0] / test_x0OOD_range
+    Y_test = data[data['scenario']=='test'][['y']].values
+    Y_train = data[data['scenario']=='train'][['y']].values
+    Y_test_x0OOD = data[data['scenario']=='test_x0'][['y']].values
+    Y_test_x1OOD = data[data['scenario']=='test_x1'][['y']].values
+    Y_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['y']].values
     
-    score_test_x1OOD = bms_models.v_score(X_test_x1OOD, Y_test_x1OOD)
-    test_x1OOD_range = Y_test_x1OOD.max() - Y_test_x1OOD.min()
-    test_x1OOD_mean = Y_test_x1OOD.mean()
-    NRMSE_test_x1OOD_mean = score_test_x1OOD[0] / test_x1OOD_mean
-    NRMSE_test_x1OOD_range = score_test_x1OOD[0] / test_x1OOD_range
+    # Score the model on the clean data
+    score_clean_train, NRMSEr_clean_train, NRMSEm_clean_train = all_scores(bms_models, X_train, Y_train)
+    score_clean_test, NRMSEr_clean_test, NRMSEm_clean_test = all_scores(bms_models, X_test, Y_test)
+    score_clean_test_x0OOD, NRMSEr_clean_test_x0OOD, NRMSEm_clean_test_x0OOD = all_scores(bms_models, X_test_x0OOD, Y_test_x0OOD)
+    score_clean_test_x1OOD, NRMSEr_clean_test_x1OOD, NRMSEm_clean_test_x1OOD = all_scores(bms_models, X_test_x1OOD, Y_test_x1OOD)
+    score_clean_test_x0x1OOD, NRMSEr_clean_test_x0x1OOD, NRMSEm_clean_test_x0x1OOD = all_scores(bms_models, X_test_x0x1OOD, Y_test_x0x1OOD)
     
-    score_test_x0x1OOD = bms_models.v_score(X_test_x0x1OOD, Y_test_x0x1OOD)
-    test_x0x1OOD_range = Y_test_x0x1OOD.max() - Y_test_x0x1OOD.min()
-    test_x0x1OOD_mean = Y_test_x0x1OOD.mean()
-    NRMSE_test_x0x1OOD_mean = score_test_x0x1OOD[0] / test_x0x1OOD_mean
-    NRMSE_test_x0x1OOD_range = score_test_x0x1OOD[0] / test_x0x1OOD_range    
     
     # Print the score
-    print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
-    print(f"Train NRMSE (clean) range: {NRMSE_train_range.mean()} +/- {NRMSE_train_range.std()} (min: {NRMSE_train_range.min()}, max: {NRMSE_train_range.max()})")
-    print(f"Train NRMSE (clean) mean: {NRMSE_train_mean.mean()} +/- {NRMSE_train_mean.std()} (min: {NRMSE_train_mean.min()}, max: {NRMSE_train_mean.max()})") 
-    print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
-    print(f"Test RMSE (ID): {score_test[0].mean()} +/- {score_test[0].std()} (min: {score_test[0].min()}, max: {score_test[0].max()})")
-    print(f"Test NRMSE (ID) range: {NRMSE_test_range.mean()} +/- {NRMSE_test_range.std()} (min: {NRMSE_test_range.min()}, max: {NRMSE_test_range.max()})")
-    print(f"Test NRMSE (ID) mean: {NRMSE_test_mean.mean()} +/- {NRMSE_test_mean.std()} (min: {NRMSE_test_mean.min()}, max: {NRMSE_test_mean.max()})")
-    print(f"Test R2 (ID): {score_test[1].mean()} +/- {score_test[1].std()} (min: {score_test[1].min()}, max: {score_test[1].max()})")
-    print(f"Test RMSE (OOD x0): {score_test_x0OOD[0].mean()} +/- {score_test_x0OOD[0].std()} (min: {score_test_x0OOD[0].min()}, max: {score_test_x0OOD[0].max()})")
-    print(f"Test NRMSE (OOD x0) range: {NRMSE_test_x0OOD_range.mean()} +/- {NRMSE_test_x0OOD_range.std()} (min: {NRMSE_test_x0OOD_range.min()}, max: {NRMSE_test_x0OOD_range.max()})")
-    print(f"Test NRMSE (OOD x0) mean: {NRMSE_test_x0OOD_mean.mean()} +/- {NRMSE_test_x0OOD_mean.std()} (min: {NRMSE_test_x0OOD_mean.min()}, max: {NRMSE_test_x0OOD_mean.max()})")
-    print(f"Test R2 (OOD x0): {score_test_x0OOD[1].mean()} +/- {score_test_x0OOD[1].std()} (min: {score_test_x0OOD[1].min()}, max: {score_test_x0OOD[1].max()})")
-    print(f"Test RMSE (OOD x1): {score_test_x1OOD[0].mean()} +/- {score_test_x1OOD[0].std()} (min: {score_test_x1OOD[0].min()}, max: {score_test_x1OOD[0].max()})")
-    print(f"Test NRMSE (OOD x1) range: {NRMSE_test_x1OOD_range.mean()} +/- {NRMSE_test_x1OOD_range.std()} (min: {NRMSE_test_x1OOD_range.min()}, max: {NRMSE_test_x1OOD_range.max()})")
-    print(f"Test NRMSE (OOD x1) mean: {NRMSE_test_x1OOD_mean.mean()} +/- {NRMSE_test_x1OOD_mean.std()} (min: {NRMSE_test_x1OOD_mean.min()}, max: {NRMSE_test_x1OOD_mean.max()})")
-    print(f"Test R2 (OOD x1): {score_test_x1OOD[1].mean()} +/- {score_test_x1OOD[1].std()} (min: {score_test_x1OOD[1].min()}, max: {score_test_x1OOD[1].max()})")
-    print(f"Test RMSE (OOD x0x1): {score_test_x0x1OOD[0].mean()} +/- {score_test_x0x1OOD[0].std()} (min: {score_test_x0x1OOD[0].min()}, max: {score_test_x0x1OOD[0].max()})")
-    print(f"Test NRMSE (OOD x0x1) range: {NRMSE_test_x0x1OOD_range.mean()} +/- {NRMSE_test_x0x1OOD_range.std()} (min: {NRMSE_test_x0x1OOD_range.min()}, max: {NRMSE_test_x0x1OOD_range.max()})")
-    print(f"Test NRMSE (OOD x0x1) mean: {NRMSE_test_x0x1OOD_mean.mean()} +/- {NRMSE_test_x0x1OOD_mean.std()} (min: {NRMSE_test_x0x1OOD_mean.min()}, max: {NRMSE_test_x0x1OOD_mean.max()})")
-    print(f"Test R2 (OOD x0x1): {score_test_x0x1OOD[1].mean()} +/- {score_test_x0x1OOD[1].std()} (min: {score_test_x0x1OOD[1].min()}, max: {score_test_x0x1OOD[1].max()})")
-    
+    print(f"Train RMSE (clean): {score_clean_train[0].mean()} +/- {score_clean_train[0].std()} (min: {score_clean_train[0].min()}, max: {score_clean_train[0].max()})")
+    print(f"Train NRMSE (clean) range: {NRMSEr_clean_train.mean()} +/- {NRMSEr_clean_train.std()} (min: {NRMSEr_clean_train.min()}, max: {NRMSEr_clean_train.max()})")
+    print(f"Train NRMSE (clean) mean: {NRMSEm_clean_train.mean()} +/- {NRMSEm_clean_train.std()} (min: {NRMSEm_clean_train.min()}, max: {NRMSEm_clean_train.max()})") 
+    print(f"Train R2 (clean): {score_clean_train[1].mean()} +/- {score_clean_train[1].std()} (min: {score_clean_train[1].min()}, max: {score_clean_train[1].max()})")
+    print(f"Test RMSE (ID): {score_clean_test[0].mean()} +/- {score_clean_test[0].std()} (min: {score_clean_test[0].min()}, max: {score_clean_test[0].max()})")
+    print(f"Test NRMSE (ID) range: {NRMSEr_clean_test.mean()} +/- {NRMSEr_clean_test.std()} (min: {NRMSEr_clean_test.min()}, max: {NRMSEr_clean_test.max()})")
+    print(f"Test NRMSE (ID) mean: {NRMSEm_clean_test.mean()} +/- {NRMSEm_clean_test.std()} (min: {NRMSEm_clean_test.min()}, max: {NRMSEm_clean_test.max()})")
+    print(f"Test R2 (ID): {score_clean_test[1].mean()} +/- {score_clean_test[1].std()} (min: {score_clean_test[1].min()}, max: {score_clean_test[1].max()})")
+    print(f"Test RMSE (OOD x0): {score_clean_test_x0OOD[0].mean()} +/- {score_clean_test_x0OOD[0].std()} (min: {score_clean_test_x0OOD[0].min()}, max: {score_clean_test_x0OOD[0].max()})")
+    print(f"Test NRMSE (OOD x0) range: {NRMSEr_clean_test_x0OOD.mean()} +/- {NRMSEr_clean_test_x0OOD.std()} (min: {NRMSEr_clean_test_x0OOD.min()}, max: {NRMSEr_clean_test_x0OOD.max()})")
+    print(f"Test NRMSE (OOD x0) mean: {NRMSEm_clean_test_x0OOD.mean()} +/- {NRMSEm_clean_test_x0OOD.std()} (min: {NRMSEm_clean_test_x0OOD.min()}, max: {NRMSEm_clean_test_x0OOD.max()})")
+    print(f"Test R2 (OOD x0): {score_clean_test_x0OOD[1].mean()} +/- {score_clean_test_x0OOD[1].std()} (min: {score_clean_test_x0OOD[1].min()}, max: {score_clean_test_x0OOD[1].max()})")
+    print(f"Test RMSE (OOD x1): {score_clean_test_x1OOD[0].mean()} +/- {score_clean_test_x1OOD[0].std()} (min: {score_clean_test_x1OOD[0].min()}, max: {score_clean_test_x1OOD[0].max()})")
+    print(f"Test NRMSE (OOD x1) range: {NRMSEr_clean_test_x1OOD.mean()} +/- {NRMSEr_clean_test_x1OOD.std()} (min: {NRMSEr_clean_test_x1OOD.min()}, max: {NRMSEr_clean_test_x1OOD.max()})")
+    print(f"Test NRMSE (OOD x1) mean: {NRMSEm_clean_test_x1OOD.mean()} +/- {NRMSEm_clean_test_x1OOD.std()} (min: {NRMSEm_clean_test_x1OOD.min()}, max: {NRMSEm_clean_test_x1OOD.max()})")
+    print(f"Test R2 (OOD x1): {score_clean_test_x1OOD[1].mean()} +/- {score_clean_test_x1OOD[1].std()} (min: {score_clean_test_x1OOD[1].min()}, max: {score_clean_test_x1OOD[1].max()})")
+    print(f"Test RMSE (OOD x0x1): {score_clean_test_x0x1OOD[0].mean()} +/- {score_clean_test_x0x1OOD[0].std()} (min: {score_clean_test_x0x1OOD[0].min()}, max: {score_clean_test_x0x1OOD[0].max()})")
+    print(f"Test NRMSE (OOD x0x1) range: {NRMSEr_clean_test_x0x1OOD.mean()} +/- {NRMSEr_clean_test_x0x1OOD.std()} (min: {NRMSEr_clean_test_x0x1OOD.min()}, max: {NRMSEr_clean_test_x0x1OOD.max()})")
+    print(f"Test NRMSE (OOD x0x1) mean: {NRMSEm_clean_test_x0x1OOD.mean()} +/- {NRMSEm_clean_test_x0x1OOD.std()} (min: {NRMSEm_clean_test_x0x1OOD.min()}, max: {NRMSEm_clean_test_x0x1OOD.max()})")
+    print(f"Test R2 (OOD x0x1): {score_clean_test_x0x1OOD[1].mean()} +/- {score_clean_test_x0x1OOD[1].std()} (min: {score_clean_test_x0x1OOD[1].min()}, max: {score_clean_test_x0x1OOD[1].max()})")
+
     inferred_parameter = np.array(parameters)
     
     # Store all performances with the inferred parameter values per index in a dataframe
     df = pd.DataFrame(inferred_parameter, columns=equation_config['parameters'])
-    df['RMSE_train'] = score_train[0]
-    df['R2_train'] = score_train[1]
-    df['NRMSE_train_range'] = NRMSE_train_range
-    df['NRMSE_train_mean'] = NRMSE_train_mean
-    df['RMSE_test'] = score_test[0]
-    df['NRMSE_test_range'] = NRMSE_test_range
-    df['NRMSE_test_mean'] = NRMSE_test_mean
-    df['R2_test'] = score_test[1]
-    df['RMSE_test_x0OOD'] = score_test_x0OOD[0]
-    df['NRMS_test_x0OOD_range'] = NRMSE_test_x0OOD_range
-    df['NRMS_test_x0OOD_mean'] = NRMSE_test_x0OOD_mean
-    df['R2_test_x0OOD'] = score_test_x0OOD[1]
-    df['RMSE_test_x1OOD'] = score_test_x1OOD[0]
-    df['NRMS_test_x1OOD_range'] = NRMSE_test_x1OOD_range
-    df['NRMS_test_x1OOD_mean'] = NRMSE_test_x1OOD_mean
-    df['R2_test_x1OOD'] = score_test_x1OOD[1]
-    df['RMSE_test_x0x1OOD'] = score_test_x0x1OOD[0]
-    df['NRMS_test_x0x1OOD_range'] = NRMSE_test_x0x1OOD_range
-    df['NRMS_test_x0x1OOD_mean'] = NRMSE_test_x0x1OOD_mean
-    df['R2_test_x0x1OOD'] = score_test_x0x1OOD[1]
+    # save clean scores
+    df['RMSE_clean_train'], df['R2_clean_train'], df['NRMSEr_clean_train'], df['NRMSEm_clean_train'] = score_clean_train[0], score_clean_train[1], NRMSEr_clean_train, NRMSEm_clean_train
+    df['RMSE_clean_test'], df['R2_clean_test'], df['NRMSEr_clean_test'], df['NRMSEm_clean_test'] = score_clean_test[0], score_clean_test[1], NRMSEr_clean_test, NRMSEm_clean_test
+    df['RMSE_clean_test_x0OOD'], df['R2_clean_test_x0OOD'], df['NRMSEr_clean_test_x0OOD'], df['NRMSEm_clean_test_x0OOD'] = score_clean_test_x0OOD[0], score_clean_test_x0OOD[1], NRMSEr_clean_test_x0OOD, NRMSEm_clean_test_x0OOD
+    df['RMSE_clean_test_x1OOD'], df['R2_clean_test_x1OOD'], df['NRMSEr_clean_test_x1OOD'], df['NRMSEm_clean_test_x1OOD'] = score_clean_test_x1OOD[0], score_clean_test_x1OOD[1], NRMSEr_clean_test_x1OOD, NRMSEm_clean_test_x1OOD
+    df['RMSE_clean_test_x0x1OOD'], df['R2_clean_test_x0x1OOD'], df['NRMSEr_clean_test_x0x1OOD'], df['NRMSEm_clean_test_x0x1OOD'] = score_clean_test_x0x1OOD[0], score_clean_test_x0x1OOD[1], NRMSEr_clean_test_x0x1OOD, NRMSEm_clean_test_x0x1OOD
+
+    df['RMSE_obs_train'], df['R2_obs_train'], df['NRMSEr_obs_train'], df['NRMSEm_obs_train'] = score_obs_train[0], score_obs_train[1], NRMSEr_obs_train, NRMSEm_obs_train
+    df['RMSE_obs_test'], df['R2_obs_test'], df['NRMSEr_obs_test'], df['NRMSEm_obs_test'] = score_obs_test[0], score_obs_test[1], NRMSEr_obs_test, NRMSEm_obs_test
+    df['RMSE_obs_test_x0OOD'], df['R2_obs_test_x0OOD'], df['NRMSEr_obs_test_x0OOD'], df['NRMSEm_obs_test_x0OOD'] = score_obs_test_x0OOD[0], score_obs_test_x0OOD[1], NRMSEr_obs_test_x0OOD, NRMSEm_obs_test_x0OOD
+    df['RMSE_obs_test_x1OOD'], df['R2_obs_test_x1OOD'], df['NRMSEr_obs_test_x1OOD'], df['NRMSEm_obs_test_x1OOD'] = score_obs_test_x1OOD[0], score_obs_test_x1OOD[1], NRMSEr_obs_test_x1OOD, NRMSEm_obs_test_x1OOD
+    df['RMSE_obs_test_x0x1OOD'], df['R2_obs_test_x0x1OOD'], df['NRMSEr_obs_test_x0x1OOD'], df['NRMSEm_obs_test_x0x1OOD'] = score_obs_test_x0x1OOD[0], score_obs_test_x0x1OOD[1], NRMSEr_obs_test_x0x1OOD, NRMSEm_obs_test_x0x1OOD
+
     df['noise_level'] = noise
     df['sample_size'] = sample_size
     df["DL"] = dls
@@ -282,6 +278,11 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
     results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_BMS_results_{index}.csv"
     df.to_csv(results_path, mode='a',  header=not results_path.exists(), index=False)
+    
+    # Mark a succesful run in results_path.parent / check_lists / {index}.txt
+    with open(results_path.parent / 'check_lists' / f'{index}.txt', 'a') as f:
+        f.write(f"{equation_name}, {equation_number}, {equation_version}, {noise}, {sample_size}, 'None', {model_type}, success\n")
+    
     
     # Get parameter values from equation config
     parameter_values = np.array([equation_config['parameter_values'][parameter] for parameter in equation_config['parameters']])
@@ -320,9 +321,10 @@ if __name__ == "__main__":
     parser.add_argument("--equation_number", type=str, required=True, help="Number of the equation")
     parser.add_argument("--equation_version", type=str, required=True, help="Version of the equation")
     parser.add_argument("--config", type=str, required=True, help="Configuration file")
-    parser.add_argument("--model_type", type=str, default='hybrid', help="Special types of training: full_BMS, hybrid")
+    parser.add_argument("--model_type", type=str, default='hybrid_BMS', help="Special types of training: full_BMS, hybrid_BMS")
     parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
     
 
     args = parser.parse_args()
     main(args.noise, args.sample_size, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
+    
