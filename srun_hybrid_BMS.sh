@@ -9,7 +9,7 @@
 
 # Define your noise levels and sample sizes
 NOISE_LEVELS=(0.0001 0.001 0.01 0.1)
-SAMPLE_SIZES=(32 128 512 2024)
+SAMPLE_SIZES=(32 128 512 2048)
 types=("full_BMS" "hybrid")
 equation_name="jin"
 equation_number=1
