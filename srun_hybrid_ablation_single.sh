@@ -1,15 +1,15 @@
 #!/bin/bash
 #SBATCH --job-name=hybrid_nn_jobs
-#SBATCH --output=outputs/hybrid_nn_jobs_%A_%a.out
-#SBATCH --error=outputs/hybrid_nn_jobs_%A_%a.err
-#SBATCH --array=0-63   # Adjust according to the number of combinations (4 noise levels * 4 sample sizes)
+#SBATCH --output=outputs2/hybrid_nn_jobs_%A_%a.out
+#SBATCH --error=outputs2/hybrid_nn_jobs_%A_%a.err
+#SBATCH --array=0-47   # Adjust according to the number of combinations (4 noise levels * 4 sample sizes)
 
 # Load necessary modules if needed
 # module load python
 
 # Define your noise levels and sample sizes
 NOISE_LEVELS=(0.0001 0.001 0.01 0.1)
-SAMPLE_SIZES=(32 128 512 2024)
+SAMPLE_SIZES=(32 128 512 2048)
 types=("full_nn" "partial_physics" "full_physics_wp")
 config=base_model.yaml
 
