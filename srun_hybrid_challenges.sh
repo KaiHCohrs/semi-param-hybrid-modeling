@@ -1,6 +1,6 @@
 #!/bin/bash
 
-experiment="alpha"
+experiment="gamma"
 for scenario in eq noneq; do
   for operator in add multipl; do
     challenge_name="problems_hybrid_${scenario}_${operator}"

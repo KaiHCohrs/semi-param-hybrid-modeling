@@ -43,6 +43,16 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     
     # Load the data
     data = pd.read_csv(data_path)
+
+    # Open results and check if already exist
+    results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_BMS_results_{index}.csv"
+        
+    # Load the csv from results_path if existent
+    if results_path.exists():
+        df = pd.read_csv(results_path)
+        if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['model_type'] == model_type)].shape[0] > 0:
+            print(f"Results already exist for noise level {noise}, sample size {sample_size} and model_type {model_type}")
+            return
     
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)

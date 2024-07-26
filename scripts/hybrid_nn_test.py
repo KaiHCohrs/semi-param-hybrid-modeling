@@ -50,6 +50,9 @@ Y_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['Y']].values
 # Fit the model on the training data
 hybrid_nn.fit(X_train, Y_train)
 
+# Get l2_loss
+l2_loss = hybrid_nn.l2_loss()
+
 score_train = hybrid_nn.v_score(X_train, Y_train)
 print(f"Train RMSE (clean): {score_train[0].mean()} +/- {score_train[0].std()} (min: {score_train[0].min()}, max: {score_train[0].max()})")
 print(f"Train R2 (clean): {score_train[1].mean()} +/- {score_train[1].std()} (min: {score_train[1].min()}, max: {score_train[1].max()})")
@@ -96,6 +99,7 @@ df['RMSE_test_x0x1OOD'] = score_test_x0x1OOD[0]
 df['R2_test_x0x1OOD'] = score_test_x0x1OOD[1]
 df['noise_level'] = noise
 df['sample_size'] = sample_size
+
 df['i'] = np.arange(model_config['ensemble_size'])
 
 

@@ -359,6 +359,9 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         outputs = vmap(self.apply_hybrid, in_axes=(0, None, 0))(fa_outputs, params, inputs)
         return outputs
 
+    def l2_regularization(self, params, weight_decay):
+        return 0.5 * weight_decay * sum(jnp.sum(jnp.square(p)) for p in jax.tree_util.tree_leaves(params))
+
     def loss(self, net_params, params, state, batch):
         inputs, targets = batch
         # Compute forward pass
@@ -368,14 +371,16 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         return loss, updated_states
 
     def monitor_loss(self, net_params, params, state, batch):
-        loss_value, _ = self.loss(net_params, params, state, batch)
-        return loss_value
+        RMSE_value, _ = self.loss(net_params, params, state, batch)
+        loss_value = RMSE_value + self.l2_regularization(params, self.weight_decay)
+        return RMSE_value, loss_value
         
     def monitor_loss_test(self, net_params, params, state, batch):
         inputs, targets = batch
         outputs = self.net_forward_test(net_params, params, state, inputs)
-        loss = jnp.mean((targets - outputs)**2)
-        return loss
+        RMSE_value = jnp.mean((targets - outputs)**2)
+        loss_value = RMSE_value + self.l2_regularization(params, self.weight_decay)
+        return RMSE_value, loss_value
     
     # Define the update step
     @partial(jit, static_argnums=(0,))
@@ -470,7 +475,7 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         v_monitor_loss_test = jit(vmap(self.monitor_loss_test, in_axes = (0, 0, 0, 0)))
         v_early_stopping = vmap(self.early_stopping, in_axes = (0, 0, 0, 0, 0))
         v_batch_normalize = vmap(self.batch_normalize, in_axes = (0, 0))
-
+        
         data_train = v_batch_normalize(dataset.data_train, dataset.norm_const)
         data_val = v_batch_normalize(dataset.data_val, dataset.norm_const)
 
@@ -487,23 +492,23 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
             # Logger
             if it % 100 == 0:
                 self.params_log.append(self.params)
-                loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
+                RMSE_value, loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
                 self.loss_log.append(loss_value)
                 
                 # Do we need to normalize?
-                loss_test_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                RMSE_test_value, loss_test_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
                 update = jnp.array(self.loss_test_log).min(axis=0) > loss_test_value
                 self.loss_test_log.append(loss_test_value)
 
-                loss_train_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_train)
+                RMSE_train_value, loss_train_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_train)
                 self.train_log.append(loss_train_value)
-                loss_val_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                RMSE_val_value, loss_val_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
                 self.val_log.append(loss_val_value)
 
                 self.net_best, self.params_best = v_early_stopping(update, self.state.params, self.params, self.net_best, self.params_best)
                 self.state_best = self.state.replace(params=self.net_best)
-                best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
-                pbar.set_postfix({'Min/Max loss': f'{loss_value.min()}"/"{loss_value.max()}', 'Min/Max test loss': f'{loss_test_value.min()}"/"{loss_test_value.max()}', 'Min/Max best test loss': f'{best_test_loss.min()}"/"{best_test_loss.max()}'})
+                best_test_RMSE, best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
+                pbar.set_postfix({'Min/Max loss': f'{RMSE_value.min()}"/"{RMSE_value.max()}', 'Min/Max test loss': f'{RMSE_test_value.min()}"/"{RMSE_test_value.max()}', 'Min/Max best test loss': f'{best_test_RMSE.min()}"/"{best_test_RMSE.max()}'})
     
         # set to best params
         self.state_best = self.state.replace(params=self.net_best)
@@ -548,6 +553,10 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         residual_ss = jnp.sum((y_pred - y_true) ** 2, axis=1)
         r2_score = 1 - (residual_ss / total_ss)        
         return r2_score
+    
+    def v_l2_loss(self):
+        v_l2_regularization = vmap(self.l2_regularization, in_axes = (0, None))
+        return v_l2_regularization(self.params_best, 1)
 
     def v_score(self, x, y):
         y_pred = self.posterior(x)

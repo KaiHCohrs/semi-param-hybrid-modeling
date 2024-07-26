@@ -19,5 +19,5 @@ trainer_config :
 
 MCMC_config :
     samples: 100
-    burn_in: 2000
-    lag: 100
+    burn_in: 1000
+    lag: 25

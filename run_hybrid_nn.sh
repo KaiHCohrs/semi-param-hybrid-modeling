@@ -11,4 +11,4 @@ config="base_model.yaml"
 type="hybrid_nn"
 
 # Run the Python script with the specified arguments
-python scripts/hybrid_nn.py --noise "$noise" --sample_size "$sample_size" --file_name "$file_name" --equation_name "$equation_name" --equation_number "$equation_number" --equation_version "$equation_version" --config "$config" --model_type "$type" --index "performance_test"
+python scripts/hybrid_nn.py --noise "$noise" --weight_decay 10 --sample_size "$sample_size" --file_name "$file_name" --equation_name "$equation_name" --equation_number "$equation_number" --equation_version "$equation_version" --config "$config" --model_type "$type" --index "debug"

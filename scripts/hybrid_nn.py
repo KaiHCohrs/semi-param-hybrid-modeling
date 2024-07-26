@@ -112,6 +112,9 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     # Fit the model on the training data
     hybrid_nn.fit(X_train, Y_train)
     
+    # Get l2_loss
+    l2_loss = hybrid_nn.v_l2_loss()
+    
     if model_type in ['full_physics_wp', 'full_physics_wop', 'partial_physics']:
         Y_train = Y_train.flatten()
         Y_test = Y_test.flatten()
@@ -194,6 +197,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     df['RMSE_obs_test_x1OOD'], df['R2_obs_test_x1OOD'], df['NRMSEr_obs_test_x1OOD'], df['NRMSEm_obs_test_x1OOD'] = score_obs_test_x1OOD[0], score_obs_test_x1OOD[1], NRMSEr_obs_test_x1OOD, NRMSEm_obs_test_x1OOD
     df['RMSE_obs_test_x0x1OOD'], df['R2_obs_test_x0x1OOD'], df['NRMSEr_obs_test_x0x1OOD'], df['NRMSEm_obs_test_x0x1OOD'] = score_obs_test_x0x1OOD[0], score_obs_test_x0x1OOD[1], NRMSEr_obs_test_x0x1OOD, NRMSEm_obs_test_x0x1OOD
 
+    df['l2_loss'] = l2_loss
     df['noise_level'] = noise
     df['sample_size'] = sample_size
     if weight_decay is not None:
