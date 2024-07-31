@@ -25,7 +25,7 @@ def convert_wd(value):
     return value
 
 
-def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index):
+def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, bs, lr_param, lr_net):
     file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
@@ -44,6 +44,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         
     # Load the csv from results_path if existent
     if results_path.exists():
+        #if optimizer is None:
         df = pd.read_csv(results_path)
         if weight_decay is None:
             if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['model_type'] == model_type)].shape[0] > 0:
@@ -53,6 +54,11 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
             if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['weight_decay'] == weight_decay)].shape[0] > 0:
                 print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
                 return
+        #else:
+        #    df = pd.read_csv(results_path)
+        #    if df[(df['optimizer'] == optimizer) & (df['batch_size'] == bs) & (df['init_lr_param'] == lr_param) & (df['init_lr_net'] == lr_net) & (df['sample_size'] == sample_size)].shape[0] > 0:
+        #        print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
+        #        return
     
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
@@ -60,7 +66,15 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     trainer_config  = configs['trainer_config']
     if weight_decay is not None:
         trainer_config['weight_decay'] = weight_decay
-        
+    if optimizer is not None:
+        trainer_config['optimizer'] = optimizer
+    if bs is not None:
+        trainer_config['batch_size'] = bs
+    if lr_param is not None:
+        trainer_config['init_lr_param'] = lr_param
+    if lr_net is not None:
+        trainer_config['init_lr_net'] = lr_net
+    
     # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
 
@@ -70,12 +84,12 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
             equation_config['fp'] = equation_config['fp'].replace(p, str(v))
     
     if model_type == 'full_nn':
-        trainer_config["init_lr_net"] = 10*trainer_config["init_lr_net"]
         equation_config['type'] = "fa"
         inputs = sum([1 for i in range(10) if f"x{i}" in equation_config['equation_gt']])
         equation_config['fa_input'] = list(range(inputs))
         equation_config['parameters'] = []
     elif model_type == 'full_physics_wp':
+        trainer_config["batch_size"] = 64
         equation_config['fp'] = equation_config['equation_gt']
         for p, v in equation_config['parameter_values'].items(): 
             if p not in equation_config['parameters']:
@@ -86,6 +100,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         equation_config['fp'] = equation_config['equation_gt']
         equation_config['type'] = "fp"
     elif model_type == 'partial_physics':
+        trainer_config["batch_size"] = 128
         equation_config['type'] = "fp + b0"
         equation_config['parameters'].append('b0')
                 
@@ -204,6 +219,11 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         df['weight_decay'] = weight_decay
     else:
         df['model_type'] = model_type
+    if optimizer is not None:
+        df['optimizer'] = trainer_config['optimizer']
+        df['batch_size'] = trainer_config['batch_size']
+        df['init_lr_param'] = trainer_config['init_lr_param']
+        df['init_lr_net'] = trainer_config['init_lr_net']
     df['i'] = np.arange(model_config['ensemble_size'])
     
     # wait a random amount of time to avoid conflicts
@@ -262,10 +282,13 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=str, required=True, help="Configuration file")
     parser.add_argument("--model_type", type=str, default='hybrid_nn', help="Special types of training: full_nn, full_physics_wp, full_physics_wop, partial_physics, hybrid_nn")
     parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
+    parser.add_argument("--optimizer", type=str, default=None, help="Optimizer for the model")
+    parser.add_argument("--bs", type=int, default=None, help="Batch size for training")
+    parser.add_argument("--lr_param", type=float, default=None, help="Learning rate for the parameters")
+    parser.add_argument("--lr_net", type=float, default=None, help="Learning rate for the network parameters")
+    
 
     args = parser.parse_args()
     args.weight_decay = convert_wd(args.weight_decay)
     
-    main(args.noise, args.sample_size, args.weight_decay, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
-    
-    
+    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, bs=args.bs, lr_param=args.lr_param, lr_net=args.lr_net)

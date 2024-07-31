@@ -8,6 +8,7 @@ from hybridmodeling.models.models import EnsembleHybridJNN
 from scipy.stats import norm
 import json
 import yaml
+import datetime
 
 import warnings
 import random as rd
@@ -87,6 +88,10 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     prior_par = read_prior_par(prior_path)
     Ts = [1] + [1.04**k for k in range(1, 20)]
     
+    for p, v in equation_config['parameter_values'].items():
+        if p not in equation_config['parameters']:
+            equation_config['fp'] = equation_config['fp'].replace(p, str(v))
+    
     fixed_term = equation_config['fp']
     
     for i in range(13):
@@ -142,6 +147,10 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     description_lengths, mdl, mdl_model = [], np.inf, None
     
     for i in range(nstep):
+        # print the current time
+        if i % 100 == 0:
+            print(datetime.datetime.now())
+        print(i)
         # MCMC update
         pms.mcmc_step() # MCMC step within each T
         pms.tree_swap() # Attempt to swap two randomly selected consecutive temps

@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --job-name=hybrid_bms_jobs
-#SBATCH --output=outputs/hybrid_bms_jobs_%A_%a.out
-#SBATCH --error=outputs/hybrid_bms_jobs_%A_%a.err
+#SBATCH --output=outputs_bms/hybrid_bms_jobs_%A_%a.out
+#SBATCH --error=outputs_bms/hybrid_bms_jobs_%A_%a.err
 #SBATCH --array=0-31   # Adjust according to the number of combinations (4 noise levels * 4 sample sizes)
-#SBATCH --exclude=nodo[02,03]
+#SBATCH --exclude=nodo[02,03,04]
 
 # Load necessary modules if needed
 # module load python

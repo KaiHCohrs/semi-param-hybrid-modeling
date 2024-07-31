@@ -445,12 +445,18 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         
         self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)        
         schedule_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_params'], transition_steps=self.trainer_config['transition_steps_params'], decay_rate=self.trainer_config['decay_rate_params'])
-        self.optimizer_params = optax.chain(
-                            #optax.clip(1.0),
-                            optax.adamw(learning_rate=schedule_params,
-                                        weight_decay=0)
-                            )
-
+        
+        if self.trainer_config['optimizer'] == 'sgd':
+            self.optimizer_params = optax.chain(
+                                optax.clip(1.0),
+                                optax.sgd(learning_rate=schedule_params)
+                                )
+        else:
+            self.optimizer_params = optax.chain(
+                                optax.adamw(learning_rate=schedule_params,
+                                            weight_decay=0)
+                                )
+        
         self.opt_state_params = vmap(self.optimizer_params.init)(self.params)
         # Potentially reformat y
         if len(y.shape) == 1:

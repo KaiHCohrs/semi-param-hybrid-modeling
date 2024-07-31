@@ -3,7 +3,7 @@
 #SBATCH --output=outputs2/hybrid_nn_jobs_%A_%a.out
 #SBATCH --error=outputs2/hybrid_nn_jobs_%A_%a.err
 #SBATCH --array=0-63  # Adjust according to the number of combinations (4 noise levels * 4 sample sizes)
-#SBATCH --exclude=nodo[02,03]
+#SBATCH --exclude=nodo[02]
 
 # Load necessary modules if needed
 # module load python
