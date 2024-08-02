@@ -25,8 +25,11 @@ def convert_wd(value):
     return value
 
 
-def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, bs, lr_param, lr_net):
-    file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, bs, lr_param, lr_net, data_file_name):
+    if data_file_name is None:
+        file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+    else:
+        file = data_file_name
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
     
@@ -111,12 +114,14 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     # Initialize the hybrid model
     hybrid_nn = EnsembleHybridJNNFLX(model_config, trainer_config, equation_config)
     
+    input_variables = equation_config['input_variables']
+    
     # Get all data
-    X_train = data[data['scenario']=='train'][['x0', 'x1']].values
-    X_test = data[data['scenario']=='test'][['x0', 'x1']].values
-    X_test_x0OOD = data[data['scenario']=='test_x0'][['x0', 'x1']].values
-    X_test_x1OOD = data[data['scenario']=='test_x1'][['x0', 'x1']].values
-    X_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['x0', 'x1']].values
+    X_train = data[data['scenario']=='train'][input_variables].values
+    X_test = data[data['scenario']=='test'][input_variables].values
+    X_test_x0OOD = data[data['scenario']=='test_x0'][input_variables].values
+    X_test_x1OOD = data[data['scenario']=='test_x1'][input_variables].values
+    X_test_x0x1OOD = data[data['scenario']=='test_x0x1'][input_variables].values
     
     Y_test = data[data['scenario']=='test'][['y_obs']].values
     Y_train = data[data['scenario']=='train'][['y_obs']].values
@@ -286,9 +291,10 @@ if __name__ == "__main__":
     parser.add_argument("--bs", type=int, default=None, help="Batch size for training")
     parser.add_argument("--lr_param", type=float, default=None, help="Learning rate for the parameters")
     parser.add_argument("--lr_net", type=float, default=None, help="Learning rate for the network parameters")
+    parser.add_argument("--data_file_name", type=str, default=None, help="Name of the data file")
     
 
     args = parser.parse_args()
     args.weight_decay = convert_wd(args.weight_decay)
     
-    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, bs=args.bs, lr_param=args.lr_param, lr_net=args.lr_net)
+    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, bs=args.bs, lr_param=args.lr_param, lr_net=args.lr_net, data_file_name=args.data_file_name)

@@ -34,10 +34,17 @@ def all_scores(model, X, Y):
     NRMSEm = score[0] / mean
     return score, NRMSEr, NRMSEm
 
-def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index):
-    file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index, data_file_name):
+    if data_file_name is None:
+        file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+    else:
+        file = data_file_name
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
+
+    # set a seed
+    rd.seed(42)
+    np.random.seed(42)
 
     if index is None:
         index = pd.Timestamp.now().strftime("%Y%m%d%H%M%S")
@@ -342,8 +349,9 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=str, required=True, help="Configuration file")
     parser.add_argument("--model_type", type=str, default='hybrid_BMS', help="Special types of training: full_BMS, hybrid_BMS")
     parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
+    parser.add_argument("--data_file_name", type=str, default=None, help="Name of the data file")
     
 
     args = parser.parse_args()
-    main(args.noise, args.sample_size, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index)
+    main(args.noise, args.sample_size, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index, args.data_file_name)
     

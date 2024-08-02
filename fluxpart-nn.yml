@@ -1,0 +1,36 @@
+name: fluxpart-nn
+channels:
+  - conda-forge
+dependencies:
+  - pip
+  - python
+  - ipython
+  - notebook
+  - matplotlib
+  - pandas
+  - scikit-learn
+  - numpy
+  - scipy
+  - seaborn
+  - statsmodels
+  - jupyterlab
+  - nodejs
+  - xeus-python
+  - black
+  - flake8
+  - pytest
+  - jax
+  - jaxlib
+  - pyyaml
+  - pathlib
+  - optax
+  - tqdm
+  - pytorch
+  - torchvision
+  - cudatoolkit
+  - torchaudio
+  - chex=0.1.5
+  - ca-certificates
+  - certifi
+  - openssl
+prefix: /home/kaicohrs/mambaforge/envs/fluxpart-nn

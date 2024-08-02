@@ -30,13 +30,13 @@ for scenario in eq noneq; do
       version=$3
 
       if [ "$scenario" = "eq" ]; then
-        #sbatch srun_hybrid_wd_single.sh "$name" "$number" "$version" "$file_name" "$index" "$reg"
-        sbatch srun_hybrid_BMS_single.sh "$name" "$number" "$version" "$file_name" "$index"
-        #sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
+        sbatch srun_hybrid_wd_single.sh "$name" "$number" "$version" "$file_name" "$index" "$reg"
+        #sbatch srun_hybrid_BMS_single.sh "$name" "$number" "$version" "$file_name" "$index"
+        sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
       else
-        #sbatch srun_hybrid_ablation_single.sh "$name" "$number" "$version" "$file_name" "$index"
-        sbatch srun_hybrid_BMS_single.sh "$name" "$number" "$version" "$file_name" "$index"
-        #sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
+        sbatch srun_hybrid_ablation_single.sh "$name" "$number" "$version" "$file_name" "$index"
+        #sbatch srun_hybrid_BMS_single.sh "$name" "$number" "$version" "$file_name" "$index"
+        sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
       fi
     done < "$file_path_challenge"
   done

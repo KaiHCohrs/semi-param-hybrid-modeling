@@ -310,6 +310,10 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         if equation_config['type'] == 'fp / fa' or equation_config['type'] == 'a0 / (fp + fa)':
             self.model_config['final_nonlin'] = True
             
+        if 'comment' in equation_config.keys():            
+            if equation_config['comment'] == 'positive':
+                self.model_config['final_nonlin'] = True
+            
         self.model_config['layers'][0] = len(self.equation_config['fa_input'])
         self.equation = equation_config['type'] #'fa' #
         
@@ -443,19 +447,25 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
                             )
         self.state = vmap(lambda params, batch_stats: TrainState.create(apply_fn=self.apply_net, params=params, batch_stats=batch_stats, tx=self.optimizer_net_params))(self.net_params, self.net_batch_stats)        
         
-        self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)        
+        # if there is the key initial_guess in self.equation_config, then sample from a gaussian distribution around these values
+        if 'initial_guess' in self.equation_config.keys():
+            self.params = jax.random.normal(k2,(self.ensemble_size, len(self.parameters)))
+            self.params = 0.2 * self.params + 1.6
+        else:
+            self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)
+             
         schedule_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_params'], transition_steps=self.trainer_config['transition_steps_params'], decay_rate=self.trainer_config['decay_rate_params'])
         
-        if self.trainer_config['optimizer'] == 'sgd':
-            self.optimizer_params = optax.chain(
-                                optax.clip(1.0),
-                                optax.sgd(learning_rate=schedule_params)
-                                )
-        else:
-            self.optimizer_params = optax.chain(
-                                optax.adamw(learning_rate=schedule_params,
-                                            weight_decay=0)
-                                )
+        #if self.trainer_config['optimizer'] == 'sgd':
+        #    self.optimizer_params = optax.chain(
+        #                        optax.clip(1.0),
+        #                        optax.sgd(learning_rate=schedule_params)
+        #                        )
+        #else:
+        self.optimizer_params = optax.chain(
+                            optax.adamw(learning_rate=schedule_params,
+                                        weight_decay=0)
+                            )
         
         self.opt_state_params = vmap(self.optimizer_params.init)(self.params)
         # Potentially reformat y
@@ -513,12 +523,15 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
 
                 self.net_best, self.params_best = v_early_stopping(update, self.state.params, self.params, self.net_best, self.params_best)
                 self.state_best = self.state.replace(params=self.net_best)
+                #jax.debug.breakpoint()
+                #jax.debug.print('current parameter and spread: {x} + {y}', x=self.params.mean(axis=0)[0], y=self.params.std(axis=0)[0])
+                #jax.debug.print('best parameter and spread: {x} + {y}', x=self.params_best.mean(axis=0)[0], y=self.params_best.std(axis=0)[0])
+
                 best_test_RMSE, best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
                 pbar.set_postfix({'Min/Max loss': f'{RMSE_value.min()}"/"{RMSE_value.max()}', 'Min/Max test loss': f'{RMSE_test_value.min()}"/"{RMSE_test_value.max()}', 'Min/Max best test loss': f'{best_test_RMSE.min()}"/"{best_test_RMSE.max()}'})
     
         # set to best params
         self.state_best = self.state.replace(params=self.net_best)
-
 
     # Evaluates predictions at test points  
     #@partial(jit, static_argnums=(0,), device=jax.devices("cpu")[0])

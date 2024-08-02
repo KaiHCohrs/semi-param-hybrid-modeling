@@ -158,15 +158,15 @@ for scenario in ['eq', 'noneq']:
                 elif model_type in ['hybrid_BMS', 'full_BMS']:
                     weight_decay = 0.0
                     for noise_level, sample_size in product(noise_levels, sample_sizes):
-                        #if (problem == 'cohrs_2_4') & (scenario == 'noneq') & (noise_level == 0.01) & (sample_size == 32) & (model_type == 'full_physics_wp'):
-                        #    breakpoint()
+                        if (problem == 'cohrs_2_4') & (scenario == 'noneq') & (noise_level == 0.01) & (sample_size == 32) & (model_type == 'full_physics_wp'):
+                            breakpoint()
                         try:
                             fail = check_row(df, noise_level, sample_size, weight_decay=None, model_type=model_type)
                         except:
                             print(f'problem with {problem}_{file_ext}_results_{index}.csv')
                         if fail is not None:
                             fail = f'{problem}, {operator[i]}, {scenario}, {file_ext}, {model_type}, {weight_decay}, {noise_level}, {sample_size}, {index}'
-                            #fails.append(fail)
+                            fails.append(fail)
     #fails is a list of strings, save it as a text file with each string being a row in alphabetical order in (base_path / 'results' / 'check_lists' /{index}_fails.txt)
 fails = sorted(fails)
 with open(base_path / 'results' / 'check_lists' / f'{root}_fails.txt', 'w') as f:

@@ -1,0 +1,24 @@
+
+model_config : 
+    layers : [None, 64, 64, 1]
+    final_nonlin : False
+    dropout_p : 0
+    ensemble_size : 100
+
+trainer_config : 
+    init_lr_net : 0.1 #0.01
+    decay_rate_net : 0.95
+    transition_steps_net : 500
+    init_lr_params : 0.001 #0.1
+    decay_rate_params : 0.95
+    transition_steps_params : 500
+    batch_size : 256 # 256
+    split : 0.8
+    iterations : 100
+    weight_decay : 0
+    optimizer: 'adam'
+
+MCMC_config :
+    samples: 10
+    burn_in: 20
+    lag: 10
