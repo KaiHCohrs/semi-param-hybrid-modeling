@@ -27,21 +27,18 @@ while IFS=, read -r col1 col2 col3 col4 col5 col6 col7 col8 col9; do
     if [ "$model_type" = "all" ]; then
       if [ "$scenario" = "eq" ]; then
         if [ "$file_ext" = "NN" ]; then
-          echo
-          #sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
-          #sbatch srun_hybrid_wd_single.sh "$name" "$number" "$version" "$file_name" "$index" "$reg"
+          sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
+          sbatch srun_hybrid_wd_single.sh "$name" "$number" "$version" "$file_name" "$index" "$reg"
         elif [ "$file_ext" = "BMS" ]; then
           sbatch srun_hybrid_BMS_single.sh "$name" "$number" "$version" "$file_name" "$index"
         fi      
       elif [ "$scenario" = "noneq" ]; then
         if [ "$file_ext" = "NN" ]; then
-          echo
-          #sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
+          sbatch srun_hybrid_nn_single.sh "$name" "$number" "$version" "$file_name" "$index"
         elif [ "$file_ext" = "BMS" ]; then
           sbatch srun_hybrid_BMS_single.sh "$name" "$number" "$version" "$file_name" "$index"
         elif [ "$file_ext" = "ablation" ]; then
-          echo
-          #sbatch srun_hybrid_ablation_single.sh "$name" "$number" "$version" "$file_name" "$index"
+          sbatch srun_hybrid_ablation_single.sh "$name" "$number" "$version" "$file_name" "$index"
         fi
       fi
     else

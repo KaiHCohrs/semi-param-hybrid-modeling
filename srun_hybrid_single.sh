@@ -19,7 +19,7 @@ REG_VALUE=$6
 NOISE=$7
 SAMPLE_SIZE=$8
 MODEL=$9
-data_file_name=${10}
+#data_file_name=${10}
 
 
 # Activate the conda environment
@@ -28,21 +28,21 @@ conda activate fluxpart-nn
 
 # Define your Python script command
 if [ "$MODEL" = "hybrid_nn" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = "full_nn" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = "partial_physics" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = "full_physics_wp" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = 'hybrid_BMS' ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = 'full_BMS' ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index" #--data_file_name $data_file_name
 fi
 
 # Print out the current job details
-echo "Running job with Model: $MODEL, Noise: $NOISE, Sample Size: $SAMPLE_SIZE, weight decay $REG_VALUE, Equation Name: $equation_name, Equation Number: $equation_number, Equation Version: $equation_version, Data file: $data_file_name"
+echo "Running job with Model: $MODEL, Noise: $NOISE, Sample Size: $SAMPLE_SIZE, weight decay $REG_VALUE, Equation Name: $equation_name, Equation Number: $equation_number, Equation Version: $equation_version" # ,Data file: $data_file_name
 
 # Execute your Python script command
 $PYTHON_SCRIPT

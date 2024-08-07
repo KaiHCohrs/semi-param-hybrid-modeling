@@ -143,9 +143,8 @@ for scenario in ['eq', 'noneq']:
                 #if (problem == 'jin_1_4') & (scenario == 'noneq') & (file_ext == 'ablation'):
                 #    breakpoint()
                 if model_type == 'hybrid_nn':
-                    continue
-#                    if (problem == 'cohrs_3_2') & (scenario == 'eq'):
-#                        breakpoint()
+                #     if (problem == 'cohrs_3_2') & (scenario == 'eq'):
+#               #         breakpoint()
                     for noise_level, sample_size, weight_decay in product(noise_levels, sample_sizes, weight_decays):
                         try:
                             fail = check_row(df, noise_level, sample_size, weight_decay, model_type=model_type)
@@ -155,11 +154,11 @@ for scenario in ['eq', 'noneq']:
                         if fail is not None:
                             fail = f'{problem}, {operator[i]}, {scenario}, {file_ext}, {model_type}, {weight_decay}, {noise_level}, {sample_size}, {index}'
                             fails.append(fail)
-                elif model_type in ['hybrid_BMS', 'full_BMS']:
+                elif model_type in ['hybrid_BMS', 'full_BMS', 'ablation']:
                     weight_decay = 0.0
                     for noise_level, sample_size in product(noise_levels, sample_sizes):
-                        if (problem == 'cohrs_2_4') & (scenario == 'noneq') & (noise_level == 0.01) & (sample_size == 32) & (model_type == 'full_physics_wp'):
-                            breakpoint()
+#                        if (problem == 'cohrs_2_4') & (scenario == 'noneq') & (noise_level == 0.01) & (sample_size == 32) & (model_type == 'full_physics_wp'):
+#                            breakpoint()
                         try:
                             fail = check_row(df, noise_level, sample_size, weight_decay=None, model_type=model_type)
                         except:
