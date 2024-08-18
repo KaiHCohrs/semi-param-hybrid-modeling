@@ -1,7 +1,7 @@
 #!/bin/bash
 
-experiment="eps"
-for scenario in eq noneq; do
+experiment="psi"
+for scenario in noneq eq; do
   for operator in add multipl; do
     challenge_name="problems_hybrid_${scenario}_${operator}"
     index="${scenario}_${experiment}"

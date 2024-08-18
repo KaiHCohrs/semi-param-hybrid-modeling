@@ -298,7 +298,7 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
 
 class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
     def __init__(self,  model_config, trainer_config, equation_config, seed=1):
-
+        
         self.model_config = model_config
         self.trainer_config = trainer_config
         self.equation_config = equation_config
@@ -313,12 +313,15 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         if 'comment' in equation_config.keys():            
             if equation_config['comment'] == 'positive':
                 self.model_config['final_nonlin'] = True
+        if 'seed' in model_config.keys():
+            self.seed = model_config['seed']
+        else:
+            self.seed = seed
             
         self.model_config['layers'][0] = len(self.equation_config['fa_input'])
         self.equation = equation_config['type'] #'fa' #
         
         self.fa_input = jnp.array(equation_config['fa_input'])
-        self.seed = seed
 
         self.layers = self.model_config['layers']
         self.final_nonlin = self.model_config['final_nonlin']
@@ -421,6 +424,7 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         
     # Optimize parameters in a loop
     def fit(self, X, y):
+        breakpoint()
         rng_key=random.PRNGKey(self.seed)
         nIter = self.iterations
     
@@ -450,22 +454,22 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
         # if there is the key initial_guess in self.equation_config, then sample from a gaussian distribution around these values
         if 'initial_guess' in self.equation_config.keys():
             self.params = jax.random.normal(k2,(self.ensemble_size, len(self.parameters)))
-            self.params = 0.2 * self.params + 1.6
+            self.params = 0.01 * self.params + 2.4
         else:
             self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)
              
         schedule_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_params'], transition_steps=self.trainer_config['transition_steps_params'], decay_rate=self.trainer_config['decay_rate_params'])
         
         #if self.trainer_config['optimizer'] == 'sgd':
-        #    self.optimizer_params = optax.chain(
-        #                        optax.clip(1.0),
-        #                        optax.sgd(learning_rate=schedule_params)
-        #                        )
-        #else:
         self.optimizer_params = optax.chain(
-                            optax.adamw(learning_rate=schedule_params,
-                                        weight_decay=0)
-                            )
+                                optax.clip(1.0),
+                                optax.sgd(learning_rate=schedule_params)
+                                )
+        #else:
+        #self.optimizer_params = optax.chain(
+        #                    optax.adamw(learning_rate=schedule_params,
+        #                                weight_decay=0)
+        #                    )
         
         self.opt_state_params = vmap(self.optimizer_params.init)(self.params)
         # Potentially reformat y
@@ -506,12 +510,12 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
                                                                     batch)
 
             # Logger
-            if it % 100 == 0:
-                self.params_log.append(self.params)
-                RMSE_value, loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
-                self.loss_log.append(loss_value)
-                
-                # Do we need to normalize?
+            self.params_log.append(self.params)
+            RMSE_value, loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
+            self.loss_log.append(loss_value)
+            
+            # Do we need to normalize?
+            if it % 10 == 0:
                 RMSE_test_value, loss_test_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
                 update = jnp.array(self.loss_test_log).min(axis=0) > loss_test_value
                 self.loss_test_log.append(loss_test_value)
@@ -523,12 +527,13 @@ class EnsembleHybridJNNFLX(BaseEstimator, RegressorMixin):
 
                 self.net_best, self.params_best = v_early_stopping(update, self.state.params, self.params, self.net_best, self.params_best)
                 self.state_best = self.state.replace(params=self.net_best)
-                #jax.debug.breakpoint()
-                #jax.debug.print('current parameter and spread: {x} + {y}', x=self.params.mean(axis=0)[0], y=self.params.std(axis=0)[0])
-                #jax.debug.print('best parameter and spread: {x} + {y}', x=self.params_best.mean(axis=0)[0], y=self.params_best.std(axis=0)[0])
+                    #jax.debug.breakpoint()
+                    #jax.debug.print('current parameter and spread: {x} + {y}', x=self.params.mean(axis=0)[0], y=self.params.std(axis=0)[0])
+                    #jax.debug.print('best parameter and spread: {x} + {y}', x=self.params_best.mean(axis=0)[0], y=self.params_best.std(axis=0)[0])
 
                 best_test_RMSE, best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
                 pbar.set_postfix({'Min/Max loss': f'{RMSE_value.min()}"/"{RMSE_value.max()}', 'Min/Max test loss': f'{RMSE_test_value.min()}"/"{RMSE_test_value.max()}', 'Min/Max best test loss': f'{best_test_RMSE.min()}"/"{best_test_RMSE.max()}'})
+                print(np.mean(self.params_best, axis=0))
     
         # set to best params
         self.state_best = self.state.replace(params=self.net_best)

@@ -42,7 +42,7 @@ elif [ "$MODEL" = 'full_BMS' ]; then
 fi
 
 # Print out the current job details
-echo "Running job with Model: $MODEL, Noise: $NOISE, Sample Size: $SAMPLE_SIZE, weight decay $REG_VALUE, Equation Name: $equation_name, Equation Number: $equation_number, Equation Version: $equation_version, Data file: $data_file_name"
+echo "Running job with Model: $MODEL, Noise: $NOISE, Sample Size: $SAMPLE_SIZE, weight decay $REG_VALUE, Equation Name: $equation_name, Equation Number: $equation_number, Equation Version: $equation_version" # ,Data file: $data_file_name
 
 # Execute your Python script command
 $PYTHON_SCRIPT

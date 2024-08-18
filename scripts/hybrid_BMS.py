@@ -36,15 +36,11 @@ def all_scores(model, X, Y):
 
 def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index, data_file_name):
     if data_file_name is None:
-        file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+        file =  f'{equation_name}_{equation_number}_correlation0.5u_noise{noise}_train{sample_size}_data.csv'
     else:
         file = data_file_name
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
     base_path =  Path(__file__).parent.parent
-
-    # set a seed
-    rd.seed(42)
-    np.random.seed(42)
 
     if index is None:
         index = pd.Timestamp.now().strftime("%Y%m%d%H%M%S")
@@ -66,6 +62,14 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
 
     MCMC_config = configs['MCMC_config']
+    # set a seed
+    if 'seed' in MCMC_config.keys():
+        seed = MCMC_config['seed']
+        rd.seed(seed)
+        np.random.seed(seed)
+    else:
+        rd.seed(42)
+        np.random.seed(42)
 
     # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)

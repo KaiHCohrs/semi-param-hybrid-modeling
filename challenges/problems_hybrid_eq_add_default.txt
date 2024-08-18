@@ -13,12 +13,6 @@ jin 4 3
 jin 4 4
 jin 4 5
 jin 4 6
-korns 12 1
-korns 12 2
-korns 12 3
-nguyen 13 1
-nguyen 13 2
-nguyen 13 3
 pagie 1 1
 pagie 1 2
 cohrs 1 1
