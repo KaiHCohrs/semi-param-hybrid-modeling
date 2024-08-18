@@ -27,7 +27,7 @@ def convert_wd(value):
 
 def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, bs, lr_param, lr_net, data_file_name):
     if data_file_name is None:
-        file =  f'{equation_name}_{equation_number}_noise{noise}_train{sample_size}_data.csv'
+        file =  f'{equation_name}_{equation_number}_correlation0.5u_noise{noise}_train{sample_size}_data.csv'
     else:
         file = data_file_name
     data_path = Path(__file__).parent.parent.parent / 'SR-Data-Fabric' / 'data' / file
@@ -65,8 +65,13 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
-    model_config = configs['model_config']
-    trainer_config  = configs['trainer_config']
+    if model_type == 'partial_physics':
+        model_config = configs['model_config_pp']
+        trainer_config  = configs['trainer_config_pp']
+    else:
+        model_config = configs['model_config']
+        trainer_config  = configs['trainer_config']
+    
     if weight_decay is not None:
         trainer_config['weight_decay'] = weight_decay
     if optimizer is not None:
@@ -104,7 +109,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         equation_config['type'] = "fp"
     elif model_type == 'partial_physics':
         trainer_config["batch_size"] = 128
-        equation_config['type'] = "fp + b0"
+        equation_config['type'] = equation_config['partial_physics'] #"fp + b0"
         equation_config['parameters'].append('b0')
                 
     for p, v in equation_config['parameter_values'].items():

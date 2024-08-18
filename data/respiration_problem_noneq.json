@@ -6,7 +6,7 @@
         "fa_input": [1, 2],
         "fp": "a0 ** ((x0 - 15) / 10)",
         "type": "fa * fp",
-        "partial_physics": "b0 * a0 ** ((x0 - 15) / 10)",
+        "partial_physics": "3 * b0 * fp",
         "parameters": ["a0"],
         "parameter_values": {
             "a0": 1.5,
@@ -28,7 +28,7 @@
         "fa_input": [1, 2, 3],
         "fp": "a0 ** ((x0 - 15) / 10)",
         "type": "fa * fp",
-        "partial_physics": "b0 * a0 ** ((x0 - 15) / 10)",
+        "partial_physics": "3 * b0 * fp",
         "parameters": ["a0"],
         "parameter_values": {
             "a0": 1.5,

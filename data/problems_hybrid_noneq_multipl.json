@@ -90,7 +90,7 @@
         "fa_input": [1],
         "fp": "exp(a0 * (x0 + a1) ** 2)",
         "type": "fp / fa",
-        "partial_physics": "fp / b0",
+        "partial_physics": "fp / exp(b0)",
         "parameters": ["a0"],
         "parameter_values": {
             "a0": -1,
@@ -110,7 +110,7 @@
         "fa_input": [1],
         "fp": "exp(a0 * (x0 + a1) ** 2)",
         "type": "fp / fa",
-        "partial_physics": "fp / b0",
+        "partial_physics": "fp / exp(b0)",
         "parameters": ["a1"],
         "parameter_values": {
             "a0": -1,
@@ -170,7 +170,7 @@
         "fa_input": [1],
         "fp": "((x0 + a0) ** 4 + (x1 + a1) ** 3 + a2 * (x1 + a3))",
         "type": "fp / fa",
-        "partial_physics": "fp / b0",
+        "partial_physics": "fp / exp(b0)",
         "parameters": ["a0"],
         "parameter_values": {
             "a0": -3,
@@ -192,7 +192,7 @@
         "fa_input": [1],
         "fp": "((x0 + a0) ** 4 + (x1 + a1) ** 3 + a2 * (x1 + a3))",
         "type": "fp / fa",
-        "partial_physics": "fp / b0",
+        "partial_physics": "fp / exp(b0)",
         "parameters": ["a1"],
         "parameter_values": {
             "a0": -3,
@@ -214,7 +214,7 @@
         "fa_input": [1],
         "fp": "((x0 + a0) ** 4 + (x1 + a1) ** 3 + a2 * (x1 + a3))",
         "type": "fp / fa",
-        "partial_physics": "fp / b0",
+        "partial_physics": "fp / exp(b0)",
         "parameters": ["a2"],
         "parameter_values": {
             "a0": -3,
@@ -236,7 +236,7 @@
         "fa_input": [1],
         "fp": "((x0 + a0) ** 4 + (x1 + a1) ** 3 + a2 * (x1 + a3))",
         "type": "fp / fa",
-        "partial_physics": "fp / b0",
+        "partial_physics": "fp / exp(b0)",
         "parameters": ["a3"],
         "parameter_values": {
             "a0": -3,

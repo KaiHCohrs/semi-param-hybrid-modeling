@@ -86,8 +86,8 @@ list_of_multipl_problems = [
 'vladislavleva_8_2',
 'vladislavleva_8_3',
 'vladislavleva_8_4',
-'vladislavleva_8_5',
-'vladislavleva_8_6',
+#'vladislavleva_8_5',
+#'vladislavleva_8_6',
 'cohrs_5_1',
 'cohrs_5_2',
 'cohrs_5_3',
@@ -100,7 +100,7 @@ list_of_multipl_problems = [
 operator=['add', 'multipl']
 
 fails = list()
-root = "eps"
+root = "psi"
 
 for scenario in ['eq', 'noneq']:
     index = f'{scenario}_{root}'
@@ -120,7 +120,7 @@ for scenario in ['eq', 'noneq']:
         for i, list in enumerate([List_of_add_problems, list_of_multipl_problems]):
             for problem in list:
                 if not (base_path / 'results' / f'{problem}_{file_ext}_results_{index}.csv').exists():
-                    if file_ext != 'BMS':
+                    if file_ext == 'BMS':
                         continue
                     else:
                         if (file_ext == 'ablation') & (scenario == 'eq'):
@@ -132,6 +132,7 @@ for scenario in ['eq', 'noneq']:
                             continue
             
                 df = pd.read_csv(base_path / 'results' / f'{problem}_{file_ext}_results_{index}.csv')
+                print(f'{problem}_{file_ext}_results_{index}.csv')
                 # check for multiple headers:
                 header = df.columns.tolist()
                 if sum(df.apply(lambda row: row.tolist() == header, axis=1)) > 0:
@@ -154,7 +155,7 @@ for scenario in ['eq', 'noneq']:
                         if fail is not None:
                             fail = f'{problem}, {operator[i]}, {scenario}, {file_ext}, {model_type}, {weight_decay}, {noise_level}, {sample_size}, {index}'
                             fails.append(fail)
-                elif model_type in ['hybrid_BMS', 'full_BMS', 'ablation']:
+                elif model_type in ['partial_physics']: #'hybrid_BMS', 'full_BMS', 
                     weight_decay = 0.0
                     for noise_level, sample_size in product(noise_levels, sample_sizes):
 #                        if (problem == 'cohrs_2_4') & (scenario == 'noneq') & (noise_level == 0.01) & (sample_size == 32) & (model_type == 'full_physics_wp'):
