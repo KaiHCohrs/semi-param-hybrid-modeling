@@ -9,8 +9,7 @@ def create_network(model_config):
     layers = model_config['layers']
     final_nonlin = model_config['final_nonlin']
 
-    model = MLP_flax([64, 64 ,1], dropout_rate=0, final_nonlin=final_nonlin)
-    
+    model = MLP_flax(layers[1:], dropout_rate=0, final_nonlin=final_nonlin)
     return model.init, model.apply
 
 class MLP_flax(nn.Module):
@@ -30,12 +29,13 @@ class MLP_flax(nn.Module):
 
     def __call__(self, x, train: bool):
         for i, (layer, bn) in enumerate(zip(self.layers, self.batch_norms)):
-            x = layer(x)
-            x = bn(x, use_running_average=not train)
-            x = nn.relu(x)
-            #if i < len(self.layers) - 1:  # Apply dropout to all layers except the last
-            #    x = self.dropout(x, deterministic=not train)
-            x = self.final_activation(x)
+            if i < len(self.layers) - 1:
+                x = layer(x)
+                x = bn(x, use_running_average=not train)
+                x = nn.relu(x)
+            else:
+                x = layer(x)
+        x = self.final_activation(x)
         return x
 
 

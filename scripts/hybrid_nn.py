@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from hybridmodeling.models.models import EnsembleHybridJNN, EnsembleHybridJNNFLX, EnsembleHybridJNNFLX2
+from hybridmodeling.models.models import EnsembleHybridJNN
 from scipy.stats import norm
 import json
 import yaml
@@ -49,14 +49,17 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     if results_path.exists():
         #if optimizer is None:
         df = pd.read_csv(results_path)
-        if weight_decay is None:
-            if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['model_type'] == model_type)].shape[0] > 0:
-                print(f"Results already exist for noise level {noise}, sample size {sample_size} and model_type {model_type}")
-                return
+        if args.overwrite:
+            print(f"Overwriting results for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
         else:
-            if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['weight_decay'] == weight_decay)].shape[0] > 0:
-                print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
-                return
+            if weight_decay is None:
+                if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['model_type'] == model_type)].shape[0] > 0:
+                    print(f"Results already exist for noise level {noise}, sample size {sample_size} and model_type {model_type}")
+                    return
+            else:
+                if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['weight_decay'] == weight_decay)].shape[0] > 0:
+                    print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
+                    return
         #else:
         #    df = pd.read_csv(results_path)
         #    if df[(df['optimizer'] == optimizer) & (df['batch_size'] == bs) & (df['init_lr_param'] == lr_param) & (df['init_lr_net'] == lr_net) & (df['sample_size'] == sample_size)].shape[0] > 0:
@@ -117,7 +120,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
             equation_config['type'] = equation_config['type'].replace(p, str(v))            
     
     # Initialize the hybrid model
-    hybrid_nn = EnsembleHybridJNNFLX(model_config, trainer_config, equation_config)
+    hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
     
     input_variables = equation_config['input_variables']
     
@@ -232,9 +235,10 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     if optimizer is not None:
         df['optimizer'] = trainer_config['optimizer']
         df['batch_size'] = trainer_config['batch_size']
-        df['init_lr_param'] = trainer_config['init_lr_param']
+        df['init_lr_params'] = trainer_config['init_lr_params']
         df['init_lr_net'] = trainer_config['init_lr_net']
     df['i'] = np.arange(model_config['ensemble_size'])
+    df['iter_best'] = hybrid_nn.it_best
     
     # wait a random amount of time to avoid conflicts
     time.sleep(np.random.randint(1, 60))
@@ -297,7 +301,7 @@ if __name__ == "__main__":
     parser.add_argument("--lr_param", type=float, default=None, help="Learning rate for the parameters")
     parser.add_argument("--lr_net", type=float, default=None, help="Learning rate for the network parameters")
     parser.add_argument("--data_file_name", type=str, default=None, help="Name of the data file")
-    
+    parser.add_argument("--overwrite", action="store_true", help="overwrite existing results")
 
     args = parser.parse_args()
     args.weight_decay = convert_wd(args.weight_decay)
