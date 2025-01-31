@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from hybridmodeling.models.models import EnsembleHybridJNN
+from hybridmodeling.models.models import EnsembleHybridJNN, EnsemblePartialPhysics
 from scipy.stats import norm
 import json
 import yaml
@@ -120,8 +120,11 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
             equation_config['type'] = equation_config['type'].replace(p, str(v))            
     
     # Initialize the hybrid model
-    hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
-    
+    if model_type in ['full_nn', 'hybrid_nn']:
+        hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
+    else:
+        hybrid_nn = EnsemblePartialPhysics(model_config, trainer_config, equation_config)
+
     input_variables = equation_config['input_variables']
     
     # Get all data

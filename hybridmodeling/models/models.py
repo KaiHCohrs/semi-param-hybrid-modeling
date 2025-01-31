@@ -39,7 +39,8 @@ from typing import NamedTuple
 
 import chex
 import optax.tree_utils as otu
-
+from sympy import symbols, sympify
+from scipy.optimize import minimize
 
 class TrainState(train_state.TrainState):
     batch_stats: Any
@@ -457,6 +458,224 @@ def print_info():
         return updates, InfoState(iter_num=state.iter_num + 1)
 
     return optax.GradientTransformationExtraArgs(init_fn, update_fn)
+
+class EnsemblePartialPhysics(BaseEstimator, RegressorMixin):
+    def __init__(self,  model_config, trainer_config, equation_config, seed=1):
+        
+        # Load configs
+        self.model_config = model_config
+        self.trainer_config = trainer_config
+        self.equation_config = equation_config
+
+        self.parameters = equation_config['parameter_values'].keys()
+        self.fp = equation_config['fp']
+        for i in range(10):
+            self.fp = self.fp.replace(f"x{i}", f"x[{i}]")
+        
+        if 'seed' in model_config.keys():
+            self.seed = model_config['seed']
+        else:
+            self.seed = seed
+            
+        self.equation = equation_config['type']        
+        self.fa_input = jnp.array(equation_config['fa_input'])
+        self.ensemble_size = self.model_config['ensemble_size']
+a
+
+        # Type contains partial physics
+        # fp has already all parameters not in "parameters" substituted and so has type
+        parameters = ', '.join(equation_config['parameters'])
+        fp_str = equation_config['type'].replace("fp", equation_config['fp'])
+        inputs = ', '.join([f"x{i}" for i in range(10) if f"x[{i}]" in self.fp])
+
+        breakpoint()
+
+        a = symbols(*parameters)
+        x = symbols(*inputs)
+        y = symbols('y')
+
+        fp = sympify(fp_str)
+        self.fp_numeric = lambdify((*a, x), fp, modules="numpy")
+
+        # Check if all strings are parsable
+        # Check how to evaluate and optimize this
+        # Then vectorize
+        # Compile into same format as nn model
+        # Should be extendable to full physics
+
+    def optimize_pp(self, f, X, y, optimizer, initial_guess):
+        return None
+
+    def loss(self, net_params, params, state, batch):
+        inputs, targets = batch
+        # Compute forward pass
+        outputs, updated_states = self.net_forward(net_params, params, state, inputs)
+        regularization = self.l1_regularization(net_params, self.l1_decay) + self.l2_regularization(net_params, self.weight_decay) + self.l1_net_regularization(net_params, state, inputs, self.l1_net_decay) + self.l2_net_regularization(net_params, state, inputs, self.l2_net_decay)
+        # Compute loss
+        loss = jnp.mean((targets - outputs)**2) + regularization
+        return loss, updated_states
+
+    def fit(self, X, y):
+        rng_key=random.PRNGKey(self.seed)
+        nIter = self.iterations
+
+        rng_key1, rng_key2, self.rng_key_fit = random.split(rng_key, 3)
+        k1, k2, = random.split(rng_key1, 2)
+        keys_1 = random.split(k1, self.ensemble_size)
+                #TODO: correct the initial guess
+        if 'initial_guess' in self.equation_config.keys():
+            self.params = jax.random.normal(k2,(self.ensemble_size, len(self.parameters)))
+            self.params = 0.01 * self.params + 2.4
+        else:
+            self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)   
+        
+        def loss(params):
+            predictions = fp_numeric(*params, X)
+            return np.sum((predictions - y)**2)
+
+        result = minimize(loss, initial_guess, method='BFGS')
+        
+
+        # define optimizer
+        
+        # vectorize the optimizing
+
+        # Potentially reformat y
+        if len(y.shape) == 1:
+            y = y[:,None]
+        X, y = jnp.array(X), jnp.array(y)
+        
+        rng_key, rng_key_loader = random.split(self.rng_key_fit, 2)
+        
+        self.net_best = copy.deepcopy(self.net_params)
+        self.params_best = self.params
+
+        self.it_best = jnp.zeros(self.ensemble_size)
+        self.counter = jnp.zeros(self.ensemble_size)
+        self.lr_net = jnp.ones(self.ensemble_size) * self.trainer_config['init_lr_net']
+        self.lr_params = jnp.ones(self.ensemble_size) * self.trainer_config['init_lr_params']
+        self.maximize = -1 if self.trainer_config['maximize'] else 1
+        finalized = jnp.zeros(self.ensemble_size, dtype=bool)
+
+        data = iter(dataset)
+        self.norm_const = dataset.norm_const
+        (self.mu_X, self.sigma_X), (self.mu_y, self.sigma_y) = self.norm_const
+        
+        pbar = trange(nIter)
+        # Define vectorized SGD step across the entire ensemble
+        # jitted
+        v_step = jit(vmap(self.step, in_axes = (None, 0, 0, 0, 0)))
+        v_monitor_loss = jit(vmap(self.monitor_loss, in_axes = (0, 0, 0, 0)))
+        v_monitor_loss_test = jit(vmap(self.monitor_loss_test, in_axes = (0, 0, 0, 0)))
+        v_store_best = vmap(self.store_best, in_axes = (0, 0, 0, 0, 0, 0, 0, 0))
+        v_restore_best = vmap(self.restore_best, in_axes = (0, 0, 0, 0, 0))
+        v_decay_step = vmap(self.decay_step, in_axes = (0, 0, 0, None))
+        v_batch_normalize = vmap(self.batch_normalize, in_axes = (0, 0))
+
+        data_train = v_batch_normalize(dataset.data_train, dataset.norm_const)
+        data_val = v_batch_normalize(dataset.data_val, dataset.norm_const)
+
+        # Main training loop
+        for it in pbar:
+            rng_key, *rng_keys = random.split(rng_key, self.ensemble_size+1)
+            batch = next(data)
+            self.state, self.params, self.opt_state_params, grads_params = v_step(it,
+                                                                            self.state,
+                                                                            self.params,
+                                                                            self.opt_state_params, 
+                                                                            batch)
+
+            # Logger
+            self.params_log.append(self.params)
+            RMSE_value, loss_value = v_monitor_loss(self.state.params, self.params, self.state, batch)
+            self.loss_log.append(loss_value)
+            
+            # Do we need to normalize?
+            if it % 10 == 0:
+                RMSE_test_value, loss_test_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                update = (jnp.array(self.loss_test_log) * self.maximize).min(axis=0)  - self.trainer_config['tolerance'] > loss_test_value * self.maximize
+
+                self.loss_test_log.append(loss_test_value)
+
+                RMSE_train_value, loss_train_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_train)
+                self.train_log.append(loss_train_value)
+                RMSE_val_value, loss_val_value = v_monitor_loss_test(self.state.params, self.params, self.state, data_val)
+                self.val_log.append(loss_val_value)
+
+                # Update best models
+                self.net_best, self.params_best, self.it_best, self.counter = v_store_best(update, self.state.params, self.params, jnp.ones(self.ensemble_size) * it, self.net_best, self.params_best, self.it_best, self.counter)
+                self.state_best = self.state.replace(params=self.net_best)
+                
+                # Update LRs
+                decay = jnp.array(self.trainer_config['patience']) < self.counter
+                decay = ~finalized * decay
+
+                self.lr_net, self.counter = v_decay_step(decay, self.lr_net, self.counter, self.trainer_config['decay_factor'])
+                self.lr_params, self.counter = v_decay_step(decay, self.lr_params, self.counter, self.trainer_config['decay_factor'])
+                self.state.opt_state[0].hyperparams['learning_rate'] = self.lr_net
+                self.opt_state_params[0].hyperparams['learning_rate'] = self.lr_params
+                #self.opt_state_params[1].hyperparams['max_learning_rate'] = self.lr_params
+
+                # Reset models with decay
+                self.net, self.params = v_restore_best(decay, self.state.params, self.params, self.net_best, self.params_best)
+                self.state = self.state.replace(params=self.net)
+                # Mark finalized trainings
+                finalized = jnp.array(self.lr_net) < self.trainer_config['init_lr_net'] * self.trainer_config['decay_factor']**self.trainer_config['decay_steps']
+
+                best_test_RMSE, best_test_loss = v_monitor_loss_test(self.state_best.params, self.params_best, self.state_best, data_val)
+                pbar.set_postfix({'Min/Max loss': f'{RMSE_value.min()}"/"{RMSE_value.max()}', 'Min/Max test loss': f'{RMSE_test_value.min()}"/"{RMSE_test_value.max()}', 'Min/Max best test loss': f'{best_test_RMSE.min()}"/"{best_test_RMSE.max()}'})
+                print(self.it_best)
+                print(self.counter)
+                print(self.lr_net)
+                print(self.lr_params)
+                print(self.params)
+                print(finalized)
+
+                if finalized.all():
+                    break
+    
+        # set to best params
+        self.state_best = self.state.replace(params=self.net_best)
+        print(self.params_best)
+
+    # Evaluates predictions at test points  
+    #@partial(jit, static_argnums=(0,), device=jax.devices("cpu")[0])
+    def posterior(self, x):
+        x = jnp.tile(x[jnp.newaxis,:,:], (self.ensemble_size, 1, 1))
+        inputs = x
+        samples = vmap(self.net_forward_test, (0, 0, 0, 0))(self.state_best.params, self.params_best, self.state_best, inputs)
+        return samples    
+
+    def predict(self, x):
+        samples, samples_params = self.posterior(x)
+        return samples.mean(0).reshape(-1), samples.std(0) 
+    
+    def score(self, x, y):
+        y_pred,  *_  = self.predict(x)
+        return mean_squared_error(y, y_pred, squared=False), r2_score(y, y_pred)
+
+    def v_mean_squared_error(self, y_true, y_pred):
+        y_true = jnp.broadcast_to(y_true, y_pred.shape)        
+        squared_diff = (y_pred - y_true) ** 2
+        mse = jnp.mean(squared_diff, axis=1)
+        rmse = jnp.sqrt(mse)
+        return rmse
+
+    def v_r2_score(self, y_true, y_pred):
+        y_true = jnp.broadcast_to(y_true, y_pred.shape)
+        y_mean = jnp.mean(y_true, axis=1)
+        total_ss = jnp.sum((y_true - y_mean[:, None]) ** 2, axis=1)
+        residual_ss = jnp.sum((y_pred - y_true) ** 2, axis=1)
+        r2_score = 1 - (residual_ss / total_ss)        
+        return r2_score
+    
+    def v_l2_loss(self):
+        v_l2_regularization = vmap(self.l2_regularization, in_axes = (0, None))
+        return v_l2_regularization(self.params_best, 1)
+
+    def v_score(self, x, y):
+        y_pred = self.posterior(x)
+        return self.v_mean_squared_error(y, y_pred), self.v_r2_score(y, y_pred)
 
 
 class LearningRateSchedule:
