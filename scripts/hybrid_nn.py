@@ -47,7 +47,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         
     # Load the csv from results_path if existent
     if results_path.exists():
-        #if optimizer is None:
         df = pd.read_csv(results_path)
         if args.overwrite:
             print(f"Overwriting results for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
@@ -60,11 +59,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
                 if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['weight_decay'] == weight_decay)].shape[0] > 0:
                     print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
                     return
-        #else:
-        #    df = pd.read_csv(results_path)
-        #    if df[(df['optimizer'] == optimizer) & (df['batch_size'] == bs) & (df['init_lr_param'] == lr_param) & (df['init_lr_net'] == lr_net) & (df['sample_size'] == sample_size)].shape[0] > 0:
-        #        print(f"Results already exist for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
-        #        return
     
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
@@ -77,16 +71,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     
     if weight_decay is not None:
         trainer_config['weight_decay'] = weight_decay
-    if optimizer is not None:
-        trainer_config['optimizer'] = optimizer
-    if bs is not None:
-        trainer_config['batch_size'] = bs
-    if lr_param is not None:
-        trainer_config['init_lr_param'] = lr_param
-    if lr_net is not None:
-        trainer_config['init_lr_net'] = lr_net
-    
-    # find from the list of configs in equation configs the one that has "name" equal to f'{equation_name}_{equation_number}_{equation_version}'
     equation_config = next((config for config in equation_configs if config['name'] == f'{equation_name}_{equation_number}_{equation_version}'), None)
 
     # The parameters that are not in the equation_config['parameters'] are considered as fixed parameters
@@ -100,7 +84,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         equation_config['fa_input'] = list(range(inputs))
         equation_config['parameters'] = []
     elif model_type == 'full_physics_wp':
-        trainer_config["batch_size"] = 64
         equation_config['fp'] = equation_config['equation_gt']
         for p, v in equation_config['parameter_values'].items(): 
             if p not in equation_config['parameters']:
@@ -111,8 +94,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         equation_config['fp'] = equation_config['equation_gt']
         equation_config['type'] = "fp"
     elif model_type == 'partial_physics':
-        trainer_config["batch_size"] = 128
-        equation_config['type'] = equation_config['partial_physics'] #"fp + b0"
+        equation_config['type'] = equation_config['partial_physics']
         equation_config['parameters'].append('b0')
                 
     for p, v in equation_config['parameter_values'].items():
@@ -255,7 +237,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     
     # Get parameter values from equation config
     parameter_values = np.array(list(equation_config['parameter_values'].values()))
-    
     bias = np.mean(inferred_parameter, axis=0) - parameter_values
     spread = np.std(inferred_parameter, axis=0)
     mae = np.mean(np.abs(inferred_parameter - parameter_values), axis=0)
@@ -268,8 +249,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     ci_lower = mean_inferred - ci_half_width
     ci_upper = mean_inferred + ci_half_width
     
-    # find index of equation_config['parameters'] in equation_config['parameter_values']
-
     if equation_config['parameters'] == []:
         print("No parameters to infer")
     else:
