@@ -449,10 +449,7 @@ class EnsembleJNN(BaseEstimator, RegressorMixin):
             self.seed = seed
             
         self.model_config['layers'][0] = len(self.equation_config['input_variables'])
-        self.equation = equation_config['type'] #'fa' #
-        
-        self.fa_input = jnp.array(equation_config['input_variables'])
-
+        self.equation = equation_config['type']
         self.layers = self.model_config['layers']
         self.final_nonlin = self.model_config['final_nonlin']
         self.p = self.model_config['dropout_p']
@@ -618,7 +615,7 @@ class EnsembleJNN(BaseEstimator, RegressorMixin):
         
         rng_key, rng_key_loader = random.split(self.rng_key_fit, 2)
         
-        dataset = CustomBootstrapLoader(X, y, self.trainer_config['batch_size'], self.ensemble_size, split=self.split, rng_key=rng_key_loader, normalize=True)
+        dataset = CustomBootstrapLoader(X, y, self.trainer_config['batch_size'], self.ensemble_size, split=self.split, rng_key=rng_key_loader) #, normalize=True
         self.net_best = copy.deepcopy(self.net_params)
 
         self.it_best = jnp.zeros(self.ensemble_size)
