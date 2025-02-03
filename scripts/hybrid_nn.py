@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from hybridmodeling.models.models import EnsembleHybridJNN, EnsemblePartialPhysics
+from hybridmodeling.models.models import EnsembleHybridJNN, EnsembleJNN, EnsemblePartialPhysics
 from scipy.stats import norm
 import json
 import yaml
@@ -79,16 +79,6 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         inputs = sum([1 for i in range(10) if f"x{i}" in equation_config['equation_gt']])
         equation_config['fa_input'] = list(range(inputs))
         equation_config['parameters'] = []
-    elif model_type == 'full_physics_wp':
-        equation_config['fp'] = equation_config['equation_gt']
-        for p, v in equation_config['parameter_values'].items(): 
-            if p not in equation_config['parameters']:
-                equation_config['fp'] = equation_config['fp'].replace(p, str(v))
-        equation_config['type'] = "fp"
-    elif model_type == 'full_physics_wop':
-        equation_config['parameters'] = equation_config['parameter_values'].keys()
-        equation_config['fp'] = equation_config['equation_gt']
-        equation_config['type'] = "fp"
     elif model_type == 'partial_physics':
         equation_config['type'] = equation_config['partial_physics']
         equation_config['parameters'].append('b0')
@@ -98,8 +88,10 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
             equation_config['type'] = equation_config['type'].replace(p, str(v))            
     
     # Initialize the hybrid model
-    if model_type in ['full_nn', 'hybrid_nn']:
+    if model_type in ['hybrid_nn']:
         hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
+    elif model_type in ['full_nn']:
+        hybrid_nn = EnsembleJNN(model_config, trainer_config, equation_config)
     else:
         hybrid_nn = EnsemblePartialPhysics(model_config, equation_config)
 
@@ -124,7 +116,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     # Get l2_loss
     l2_loss = hybrid_nn.v_l2_loss()
     
-    if model_type in ['full_physics_wp', 'full_physics_wop', 'partial_physics']:
+    if model_type in ['partial_physics']:
         Y_train = Y_train.flatten()
         Y_test = Y_test.flatten()
         Y_test_x0OOD = Y_test_x0OOD.flatten()
@@ -147,7 +139,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     Y_test_x1OOD = data[data['scenario']=='test_x1'][['y']].values
     Y_test_x0x1OOD = data[data['scenario']=='test_x0x1'][['y']].values
     
-    if model_type in ['full_physics_wp', 'full_physics_wop', 'partial_physics']:
+    if model_type in ['partial_physics']:
         Y_train = Y_train.flatten()
         Y_test = Y_test.flatten()
         Y_test_x0OOD = Y_test_x0OOD.flatten()

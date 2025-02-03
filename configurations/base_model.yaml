@@ -1,4 +1,3 @@
-
 model_config : 
     layers : [None, 64, 64, 1]
     final_nonlin : False
