@@ -25,7 +25,7 @@ def convert_wd(value):
     return value
 
 
-def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, bs, lr_param, lr_net, data_file_name):
+def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, data_file_name):
     if data_file_name is None:
         file =  f'{equation_name}_{equation_number}_correlation0.5u_noise{noise}_train{sample_size}_data.csv'
     else:
@@ -40,7 +40,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     data = pd.read_csv(data_path)
     
     # Open results and check if already exist
-    if weight_decay is not None:
+    if model_type == 'hybrid_nn':
         results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_NN_results_{index}.csv"
     else:
         results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_ablation_results_{index}.csv"
@@ -51,7 +51,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
         if args.overwrite:
             print(f"Overwriting results for noise level {noise}, sample size {sample_size} and weight decay {weight_decay}")
         else:
-            if weight_decay is None:
+            if model_type != 'hybrid_nn':
                 if df[(df['noise_level'] == noise) & (df['sample_size'] == sample_size) & (df['model_type'] == model_type)].shape[0] > 0:
                     print(f"Results already exist for noise level {noise}, sample size {sample_size} and model_type {model_type}")
                     return
@@ -62,12 +62,8 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     
     equation_configs = json.load(open(base_path / f"data/{file_name}"))
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
-    if model_type == 'partial_physics':
-        model_config = configs['model_config_pp']
-        trainer_config  = configs['trainer_config_pp']
-    else:
-        model_config = configs['model_config']
-        trainer_config  = configs['trainer_config']
+    model_config = configs['model_config']
+    trainer_config  = configs['trainer_config']
     
     if weight_decay is not None:
         trainer_config['weight_decay'] = weight_decay
@@ -105,7 +101,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     if model_type in ['full_nn', 'hybrid_nn']:
         hybrid_nn = EnsembleHybridJNN(model_config, trainer_config, equation_config)
     else:
-        hybrid_nn = EnsemblePartialPhysics(model_config, trainer_config, equation_config)
+        hybrid_nn = EnsemblePartialPhysics(model_config, equation_config)
 
     input_variables = equation_config['input_variables']
     
@@ -279,13 +275,10 @@ if __name__ == "__main__":
     parser.add_argument("--model_type", type=str, default='hybrid_nn', help="Special types of training: full_nn, full_physics_wp, full_physics_wop, partial_physics, hybrid_nn")
     parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
     parser.add_argument("--optimizer", type=str, default=None, help="Optimizer for the model")
-    parser.add_argument("--bs", type=int, default=None, help="Batch size for training")
-    parser.add_argument("--lr_param", type=float, default=None, help="Learning rate for the parameters")
-    parser.add_argument("--lr_net", type=float, default=None, help="Learning rate for the network parameters")
-    parser.add_argument("--data_file_name", type=str, default=None, help="Name of the data file")
+    parser.add_argument("--data_file_name", type=str, required=False, default=None, help="Name of the data file")
     parser.add_argument("--overwrite", action="store_true", help="overwrite existing results")
 
     args = parser.parse_args()
     args.weight_decay = convert_wd(args.weight_decay)
     
-    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, bs=args.bs, lr_param=args.lr_param, lr_net=args.lr_net, data_file_name=args.data_file_name)
+    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, data_file_name=args.data_file_name)

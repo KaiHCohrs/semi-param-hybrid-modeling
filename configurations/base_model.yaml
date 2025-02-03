@@ -23,26 +23,6 @@ trainer_config :
     l2_net_decay : 0
     optimizer: 'adam'
 
-model_config_pp : 
-    layers : [None, 16, 1]
-    final_nonlin : False
-    dropout_p : 0
-    ensemble_size : 100
-    seed: 5 #42
-
-trainer_config_pp : 
-    init_lr_net : 0.1
-    decay_rate_net : 0.99 # 0.95 vs 0.99
-    transition_steps_net : 500
-    init_lr_params : 0.001 #0.001 vs 0.01
-    decay_rate_params : 0.95 # 0.95 vs 0.99
-    transition_steps_params : 500
-    batch_size : 256 # 256
-    split : 0.8
-    iterations : 10000
-    weight_decay : 0
-    optimizer: 'adam'
-
 MCMC_config :
     seed: 5 #42
     samples: 100

@@ -252,16 +252,13 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         )
 
         self.state = vmap(lambda params, batch_stats: TrainState.create(apply_fn=self.apply_net, params=params, batch_stats=batch_stats, tx=self.optimizer_net_params))(self.net_params, self.net_batch_stats)        
-        
-        # if there is the key initial_guess in self.equation_config, then sample from a gaussian distribution around these values
-        #TODO: correct the initial guess
+ 
         if 'initial_guess' in self.equation_config.keys():
             self.params = jax.random.normal(k2,(self.ensemble_size, len(self.parameters)))
-            self.params = 0.01 * self.params + 2.4
+            self.params = np.array(list(self.equation_config['uncertainty'].values())).reshape(1, -1) * self.params + np.array(list(self.equation_config['initial_guess'].values())).reshape(1, -1)
         else:
             self.params = jax.random.uniform(k2,(self.ensemble_size, len(self.parameters)), minval=-10, maxval=10)   
         
-        #schedule_params = optax.exponential_decay(init_value=self.trainer_config['init_lr_params'], transition_steps=self.trainer_config['transition_steps_params'], decay_rate=self.trainer_config['decay_rate_params'])
         schedule_params = self.trainer_config['init_lr_params']
         if self.trainer_config['optimizer'] == 'sgd':
             self.optimizer_params = optax.chain(
@@ -314,8 +311,6 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         (self.mu_X, self.sigma_X), (self.mu_y, self.sigma_y) = self.norm_const
         
         pbar = trange(nIter)
-        # Define vectorized SGD step across the entire ensemble
-        # jitted
         v_step = jit(vmap(self.step, in_axes = (None, 0, 0, 0, 0)))
         v_monitor_loss = jit(vmap(self.monitor_loss, in_axes = (0, 0, 0, 0)))
         v_monitor_loss_test = jit(vmap(self.monitor_loss_test, in_axes = (0, 0, 0, 0)))
@@ -438,34 +433,12 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
         y_pred = self.posterior(x)
         return self.v_mean_squared_error(y, y_pred), self.v_r2_score(y, y_pred)
 
-class InfoState(NamedTuple):
-    iter_num: chex.Numeric
-
-
-def print_info():
-    def init_fn(params):
-        del params
-        return InfoState(iter_num=0)
-
-    def update_fn(updates, state, params, *, value, grad, **extra_args):
-        del params, extra_args
-
-        jax.debug.print(
-            'Iteration: {i}, Value: {v}, Gradient norm: {e}',
-            i=state.iter_num,
-            v=value,
-            e=otu.tree_l2_norm(grad),
-        )
-        return updates, InfoState(iter_num=state.iter_num + 1)
-
-    return optax.GradientTransformationExtraArgs(init_fn, update_fn)
 
 class EnsemblePartialPhysics(BaseEstimator, RegressorMixin):
-    def __init__(self,  model_config, trainer_config, equation_config, seed=1):
+    def __init__(self,  model_config, equation_config, seed=1):
         
         # Load configs
         self.model_config = model_config
-        self.trainer_config = trainer_config
         self.equation_config = equation_config
 
         self.parameters = equation_config['parameter_values'].keys()

@@ -13,8 +13,12 @@
             "b0": 1
         },
         "initial_guess": {
-            "a0": 1.6,
-            "b0": 1.6
+            "a0": 2,
+            "b0": 1
+        },
+        "uncertainty": {
+            "a0": 0.2,
+            "b0": 0.2
         },
         "parameter_denorm": {
         },
@@ -35,8 +39,12 @@
             "b0": 1
         },
         "initial_guess": {
-            "a0": 1.6,
-            "b0": 1.6
+            "a0": 2,
+            "b0": 1
+        },
+        "uncertainty": {
+            "a0": 0.2,
+            "b0": 0.2
         },
         "parameter_denorm": {
         },
