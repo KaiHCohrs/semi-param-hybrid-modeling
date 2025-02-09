@@ -653,7 +653,7 @@ class EnsembleJNN(BaseEstimator, RegressorMixin):
             self.loss_log.append(loss_value)
             
             # Do we need to normalize?
-            if it % 100 == 0:
+            if it % 10 == 0:
                 RMSE_test_value, loss_test_value = v_monitor_loss_test(self.state.params, self.state, data_val)
                 update = (jnp.array(self.loss_test_log) * self.maximize).min(axis=0)  - self.trainer_config['tolerance'] > loss_test_value * self.maximize
 
@@ -782,6 +782,7 @@ class EnsemblePartialPhysics(BaseEstimator, RegressorMixin):
 
     def fit(self, X, y):
         np.random.seed(self.seed)
+        orandom.seed(self.seed)
 
         if 'initial_guess' in self.equation_config.keys():
             self.params = np.random.normal(size=(self.ensemble_size, len(self.parameters)))

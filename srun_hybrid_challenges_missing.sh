@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Define the input file
-input_file="results/check_lists/mu_fails.txt"
+input_file="results/check_lists/nu_fails.txt"
 
 # Read the file line by line
 while IFS=, read -r col1 col2 col3 col4 col5 col6 col7 col8 col9; do
