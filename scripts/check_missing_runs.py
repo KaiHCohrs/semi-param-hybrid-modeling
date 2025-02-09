@@ -28,7 +28,7 @@ def check_row(df, noise_level, sample_size, weight_decay, model_type):
 
 noise_levels = [0.0001, 0.001, 0.01, 0.1]
 sample_sizes = [32, 128, 512, 2048]
-model_types = ['full_BMS', 'hybrid_BMS', 'hybrid_nn', 'full_nn', 'partial_physics', 'full_physics_wp']
+model_types = ['hybrid_nn', 'full_nn', 'partial_physics'] #'full_BMS', 'hybrid_BMS',  'full_physics_wp'
 
 List_of_add_problems = [
 'jin_1_1',
@@ -100,7 +100,7 @@ list_of_multipl_problems = [
 operator=['add', 'multipl']
 
 fails = list()
-root = "psi"
+root = "mu"
 
 for scenario in ['eq', 'noneq']:
     index = f'{scenario}_{root}'
@@ -155,8 +155,7 @@ for scenario in ['eq', 'noneq']:
                         if fail is not None:
                             fail = f'{problem}, {operator[i]}, {scenario}, {file_ext}, {model_type}, {weight_decay}, {noise_level}, {sample_size}, {index}'
                             fails.append(fail)
-                elif model_type in ['partial_physics']: #'hybrid_BMS', 'full_BMS', 
-                    weight_decay = 0.0
+                elif model_type in ['partial_physics', 'full_nn']: #'hybrid_BMS', 'full_BMS', 
                     for noise_level, sample_size in product(noise_levels, sample_sizes):
 #                        if (problem == 'cohrs_2_4') & (scenario == 'noneq') & (noise_level == 0.01) & (sample_size == 32) & (model_type == 'full_physics_wp'):
 #                            breakpoint()

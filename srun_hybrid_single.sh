@@ -28,17 +28,17 @@ conda activate fluxpart-nn
 
 # Define your Python script command
 if [ "$MODEL" = "hybrid_nn" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = "full_nn" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = "partial_physics" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = "full_physics_wp" ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_nn.py --noise $NOISE --sample_size $SAMPLE_SIZE --weight_decay $REG_VALUE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --model_type $MODEL --config $config --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = 'hybrid_BMS' ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index" #--data_file_name $data_file_name
 elif [ "$MODEL" = 'full_BMS' ]; then
-    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index --data_file_name $data_file_name"
+    PYTHON_SCRIPT="python3 scripts/hybrid_BMS.py --noise $NOISE --sample_size $SAMPLE_SIZE --file_name $file_name --equation_name $equation_name --equation_number $equation_number --equation_version $equation_version --config $config --model_type $MODEL --index $index" #--data_file_name $data_file_name
 fi
 
 # Print out the current job details
