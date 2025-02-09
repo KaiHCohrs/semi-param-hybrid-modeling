@@ -9,6 +9,7 @@ from scipy.stats import norm
 import json
 import yaml
 import datetime
+import time
 
 import warnings
 import random as rd
@@ -34,7 +35,7 @@ def all_scores(model, X, Y):
     NRMSEm = score[0] / mean
     return score, NRMSEr, NRMSEm
 
-def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index, data_file_name):
+def main(noise, sample_size, file_name, equation_name, equation_number, equation_version, config, model_type, index, data_file_name, seed):
     if data_file_name is None:
         file =  f'{equation_name}_{equation_number}_correlation0.5u_noise{noise}_train{sample_size}_data.csv'
     else:
@@ -62,6 +63,9 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
 
     MCMC_config = configs['MCMC_config']
+    if seed is not None:
+        MCMC_config['seed'] = seed
+    
     # set a seed
     if 'seed' in MCMC_config.keys():
         seed = MCMC_config['seed']
@@ -157,11 +161,19 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     parameters = list()
     description_lengths, mdl, mdl_model = [], np.inf, None
     
+    start_time = time.time()
+    max_runtime = 24 * 60 * 60
+    
     for i in range(nstep):
         # print the current time
+        if time.time() - start_time > max_runtime:
+            print("Time limit reached")
+            break
+        
         if i % 100 == 0:
-            print(datetime.datetime.now())
+            print(f"Iteration {i}, Time running: {(time.time() - start_time)}")
         print(i)
+
         # MCMC update
         pms.mcmc_step() # MCMC step within each T
         pms.tree_swap() # Attempt to swap two randomly selected consecutive temps
@@ -303,7 +315,7 @@ def main(noise, sample_size, file_name, equation_name, equation_number, equation
     df["DL"] = dls
     df["Model"] = models
     df['model_type'] = model_type
-    df['i'] = np.arange(MCMC_config['samples']+1)
+    df['i'] = np.arange(len(dls))
     
     # Store in a csv in results folder with name {equation_name}_{equation_number}_{equation_version}_results.csv
     results_path = base_path / "results" / f"{equation_name}_{equation_number}_{equation_version}_BMS_results_{index}.csv"
@@ -354,8 +366,9 @@ if __name__ == "__main__":
     parser.add_argument("--model_type", type=str, default='hybrid_BMS', help="Special types of training: full_BMS, hybrid_BMS")
     parser.add_argument("--index", type=str, default=None, help="Index to mark experiment.")
     parser.add_argument("--data_file_name", type=str, default=None, help="Name of the data file")
-    
+    parser.add_argument("--seed", type=int, help="Seed for the experiment")
+
 
     args = parser.parse_args()
-    main(args.noise, args.sample_size, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index, args.data_file_name)
+    main(args.noise, args.sample_size, args.file_name, args.equation_name, args.equation_number, args.equation_version, args.config, args.model_type, args.index, args.data_file_name, seed=args.seed)
     
