@@ -450,8 +450,6 @@ class EnsembleJNN(BaseEstimator, RegressorMixin):
             
         self.model_config['layers'][0] = len(self.equation_config['input_variables'])
         self.equation = equation_config['type'] #'fa' #
-        
-        self.fa_input = jnp.array(equation_config['input_variables'])
 
         self.layers = self.model_config['layers']
         self.final_nonlin = self.model_config['final_nonlin']
