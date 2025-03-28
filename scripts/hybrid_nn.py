@@ -25,7 +25,7 @@ def convert_wd(value):
     return value
 
 
-def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, data_file_name):
+def main(noise, sample_size, weight_decay, file_name, equation_name, equation_number, equation_version, config, model_type, index, optimizer, data_file_name, seed):
     if data_file_name is None:
         file =  f'{equation_name}_{equation_number}_correlation0.5u_noise{noise}_train{sample_size}_data.csv'
     else:
@@ -64,6 +64,9 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     configs = yaml.load(open(base_path / f"configurations/{config}"), Loader=yaml.FullLoader)
     model_config = configs['model_config']
     trainer_config  = configs['trainer_config']
+    
+    if seed is not None:
+        model_config['seed'] = seed
     
     if weight_decay is not None:
         trainer_config['weight_decay'] = weight_decay
@@ -175,8 +178,10 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     print(f"Test NRMSE (OOD x0x1) mean: {NRMSEm_clean_test_x0x1OOD.mean()} +/- {NRMSEm_clean_test_x0x1OOD.std()} (min: {NRMSEm_clean_test_x0x1OOD.min()}, max: {NRMSEm_clean_test_x0x1OOD.max()})")
     print(f"Test R2 (OOD x0x1): {score_clean_test_x0x1OOD[1].mean()} +/- {score_clean_test_x0x1OOD[1].std()} (min: {score_clean_test_x0x1OOD[1].min()}, max: {score_clean_test_x0x1OOD[1].max()})")
     
-    inferred_parameter = hybrid_nn.params_best
-    
+    if model_type in ['partial_physics', 'hybrid_nn']:
+        inferred_parameter = hybrid_nn.params_best
+    else:
+        inferred_parameter = np.zeros((model_config['ensemble_size'], len(equation_config['parameter_values'])))
     # Store all performances with the inferred parameter values per index in a dataframe
     df = pd.DataFrame(inferred_parameter, columns=equation_config['parameter_values'].keys())
 
@@ -201,7 +206,7 @@ def main(noise, sample_size, weight_decay, file_name, equation_name, equation_nu
     df['l2_loss'] = l2_loss
     df['noise_level'] = noise
     df['sample_size'] = sample_size
-    if weight_decay is not None:
+    if model_type=='hybrid_nn':
         df['weight_decay'] = weight_decay
     else:
         df['model_type'] = model_type
@@ -269,8 +274,9 @@ if __name__ == "__main__":
     parser.add_argument("--optimizer", type=str, default=None, help="Optimizer for the model")
     parser.add_argument("--data_file_name", type=str, required=False, default=None, help="Name of the data file")
     parser.add_argument("--overwrite", action="store_true", help="overwrite existing results")
+    parser.add_argument("--seed", type=int, help="Seed for the experiment")
 
     args = parser.parse_args()
     args.weight_decay = convert_wd(args.weight_decay)
     
-    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, data_file_name=args.data_file_name)
+    main(noise=args.noise, sample_size=args.sample_size, weight_decay=args.weight_decay, file_name=args.file_name, equation_name=args.equation_name, equation_number=args.equation_number, equation_version=args.equation_version, config=args.config, model_type=args.model_type, index=args.index, optimizer=args.optimizer, data_file_name=args.data_file_name, seed=args.seed)

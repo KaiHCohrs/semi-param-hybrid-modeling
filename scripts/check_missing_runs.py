@@ -100,7 +100,7 @@ list_of_multipl_problems = [
 operator=['add', 'multipl']
 
 fails = list()
-root = "mu"
+root = "nu"
 
 for scenario in ['eq', 'noneq']:
     index = f'{scenario}_{root}'
@@ -162,6 +162,7 @@ for scenario in ['eq', 'noneq']:
                         try:
                             fail = check_row(df, noise_level, sample_size, weight_decay=None, model_type=model_type)
                         except:
+                            breakpoint()
                             print(f'problem with {problem}_{file_ext}_results_{index}.csv')
                         if fail is not None:
                             fail = f'{problem}, {operator[i]}, {scenario}, {file_ext}, {model_type}, {weight_decay}, {noise_level}, {sample_size}, {index}'
