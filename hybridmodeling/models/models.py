@@ -436,7 +436,7 @@ class EnsembleHybridJNN(BaseEstimator, RegressorMixin):
 
 
 class EnsembleJNN(BaseEstimator, RegressorMixin):
-    def __init__(self,  model_config, trainer_config, equation_config, seed=1):
+    def __init__(self,  model_config, trainer_config, equation_config=None, seed=1):
         
         # Load configs
         self.model_config = model_config
@@ -448,8 +448,9 @@ class EnsembleJNN(BaseEstimator, RegressorMixin):
         else:
             self.seed = seed
             
-        self.model_config['layers'][0] = len(self.equation_config['input_variables'])
-        self.equation = equation_config['type']
+        if self.model_config['layers'][0] is None:
+            self.model_config['layers'][0] = len(self.equation_config['input_variables'])
+        #self.equation = equation_config['type']
         self.layers = self.model_config['layers']
         self.final_nonlin = self.model_config['final_nonlin']
         self.p = self.model_config['dropout_p']
@@ -653,7 +654,7 @@ class EnsembleJNN(BaseEstimator, RegressorMixin):
             self.loss_log.append(loss_value)
             
             # Do we need to normalize?
-            if it % 10 == 0:
+            if it % 20 == 0:
                 RMSE_test_value, loss_test_value = v_monitor_loss_test(self.state.params, self.state, data_val)
                 update = (jnp.array(self.loss_test_log) * self.maximize).min(axis=0)  - self.trainer_config['tolerance'] > loss_test_value * self.maximize
 
