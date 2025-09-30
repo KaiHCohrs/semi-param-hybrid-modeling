@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semi-param-hybrid-modeling"
+version = "0.1.0"
+description = "Semi-parametric hybrid modeling framework combining physical knowledge with machine learning"
+readme = { file = "README.md", content-type = "text/markdown" }
+authors = [{name = "Kai-Hendrik Cohrs", email = "kai.cohrs@uv.es"}]
+license = {text = "MIT"}
+requires-python = ">=3.9"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+keywords = ["hybrid-modeling", "semi-parametric", "physics-informed", "machine-learning"]
+dependencies = [
+    "torch",
+    "torchaudio",
+    "torchvision",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "tqdm",
+    "pyyaml",
+    "scikit-learn",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "pre-commit",
+    "black",
+    "isort",
+    "pylint",
+    "types-PyYAML",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["src*"]
+
+[tool.pylint]
+good-names = ["i", "j", "k", "ex", "Run", "_", "id", "ee", "TP", "FP", "FN", "TN", "B", "H", "W"]
+max-line-length = 120
+max-args = 10
+max-attributes = 20
+min-public-methods = 0
+load-plugins = ["pylint.extensions.docparams"]
+disable = [
+    "duplicate-code",
+    "too-many-arguments",
+    "logging-fstring-interpolation",
+    "simplifiable-if-expression",
+    "fixme",
+    "consider-using-f-string",
+    "ungrouped-imports"
+]
+
+[tool.isort]
+profile = "black"
+known_first_party = ["src"]
+multi_line_output = 3
+include_trailing_comma = true
+force_single_line = false
+line_length = 88
+
+[tool.black]
+line-length = 88
+target-version = ['py39']

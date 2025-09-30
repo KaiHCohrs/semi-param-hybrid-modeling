@@ -1,0 +1,8 @@
+module_name: sphm.models.models
+hybrid_model: HBMS
+hybrid_model_config:
+  mcmc_config:
+    seed: 5
+    samples: 100
+    burn_in: 1000
+    lag: 25

@@ -128,16 +128,22 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-# Data folder content but not the folder itself
-#data/*
-#data/.gitkeep
-#data/description.txt
+# Data directories - ignore contents but keep structure
+data/*/
+!data/hybrid_equations/*
+!data/hybrid_equations
+!data/test_data.csv
 
+# Results directories - ignore contents but keep structure
 results/*
 !results/.gitkeep
-!results/description.txts
-outputs
-outputs2
-outputs_abl
-outputs_bms
-outputs_nn
+
+# Logs - ignore all log files but keep directory structure
+logs/*.log
+logs/*.txt
+logs/*.csv
+logs/*.json
+logs/*.yaml
+logs/*.yml
+
+.vscode

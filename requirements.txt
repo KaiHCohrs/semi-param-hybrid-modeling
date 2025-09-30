@@ -1,0 +1,24 @@
+# Core dependencies
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+pyyaml
+tqdm
+torch
+jax
+jaxlib
+flax
+optax
+
+# Dev & testing
+pytest
+pytest-cov
+pre-commit
+black
+isort
+pylint
+flake8
+mypy
+types-PyYAML

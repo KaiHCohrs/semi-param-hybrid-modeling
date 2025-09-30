@@ -1,21 +1,31 @@
-name: hybridmodeling
+name: semi-param-hybrid-modeling
 channels:
-  - defaults
   - conda-forge
+  - pytorch
 dependencies:
-  - python=3.9  # Change this to desired Python version
-  - ipython
-  - notebook
-  - matplotlib
-  - pandas
-  - scikit-learn
+  - python>=3.9
+  - pip
   - numpy
-  - scipy
+  - pandas
+  - matplotlib
   - seaborn
-  - statsmodels
-  - jupyterlab
-  - nodejs
-  - xeus-python
+  - scikit-learn
+  - pyyaml
+  - tqdm
+  - pytorch
+  - pylint
+  - isort
   - black
   - flake8
+  - mypy
   - pytest
+  - pytest-cov
+  - pre-commit
+  - types-PyYAML
+  - pip:
+    - jax
+    - jaxlib
+    - optax
+    - chex
+    - flax
+    - -e .
